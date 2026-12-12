@@ -1,0 +1,650 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=0.85in,top=0.9in,bottom=0.9in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{parskip}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{listings}
+\usepackage{fancyvrb}
+\usepackage{tcolorbox}
+\usepackage{tikz}
+\usepackage{hyperref}
+
+% --- Color Palette (aligned with Spotter brand & frontend index.css) ---
+\definecolor{SpotterNavy}{HTML}{102940}
+\definecolor{SpotterBlue}{HTML}{215DE1}
+\definecolor{SpotterTeal}{HTML}{05B89B}
+\definecolor{SpotterCoral}{HTML}{FF6676}
+\definecolor{SpotterCyan}{HTML}{60CACC}
+\definecolor{SpotterIce}{HTML}{ABE2E6}
+\definecolor{SpotterMuted}{HTML}{C6D3DF}
+\definecolor{SpotterBody}{HTML}{36495E}
+\definecolor{SpotterSlate}{HTML}{56677C}
+\definecolor{SpotterLight}{HTML}{F3F7FF}
+\definecolor{SpotterBorder}{HTML}{DCE3EA}
+\definecolor{CodeBg}{HTML}{F7F9FC}
+\definecolor{RiskLow}{HTML}{0BAF80}
+\definecolor{RiskMod}{HTML}{E6B21B}
+\definecolor{RiskHigh}{HTML}{F47B26}
+\definecolor{RiskSev}{HTML}{E4434C}
+\definecolor{RiskNo}{HTML}{8B3AAA}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=SpotterNavy,
+  urlcolor=SpotterBlue,
+  citecolor=SpotterBlue,
+  pdftitle={Spotter AI Full Stack Assessment: Weather-Aware Truck Routing Technical Report},
+  pdfauthor={Sahedul Islam Rony}
+}
+
+% --- Typography & Section Styling ---
+\titleformat{\section}
+  {\Large\bfseries\color{SpotterNavy}}
+  {\thesection.}{0.55em}{}
+  [\vspace{-0.4em}{\color{SpotterBorder}\rule{\linewidth}{0.8pt}}]
+
+\titleformat{\subsection}
+  {\large\bfseries\color{SpotterBlue}}
+  {\thesubsection}{0.5em}{}
+
+\titleformat{\subsubsection}
+  {\normalsize\bfseries\color{SpotterNavy}}
+  {\thesubsubsection}{0.5em}{}
+
+\setlist[itemize]{leftmargin=1.4em,itemsep=2pt,topsep=3pt}
+\setlist[enumerate]{leftmargin=1.5em,itemsep=2pt,topsep=3pt}
+
+% --- Header / Footer ---
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{SpotterSlate}\textbf{Spotter AI} \textbar{} Weather-Aware Truck Routing}
+\fancyhead[R]{\small\color{SpotterSlate}Technical Architecture \& System Design}
+\fancyfoot[L]{\small\color{SpotterSlate}Full Stack Engineering Assessment}
+\fancyfoot[R]{\small\color{SpotterSlate}Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% --- Boxes & Code Listings ---
+\newtcolorbox{callout}[1]{
+  colback=SpotterLight,
+  colframe=SpotterBlue,
+  boxrule=0.8pt,
+  arc=3pt,
+  left=8pt,right=8pt,top=6pt,bottom=6pt,
+  fonttitle=\bfseries\small\color{white},
+  coltitle=white,
+  colbacktitle=SpotterNavy,
+  title={#1}
+}
+
+\newtcolorbox{archbox}[1]{
+  colback=CodeBg,
+  colframe=SpotterBorder,
+  boxrule=0.7pt,
+  arc=3pt,
+  left=8pt,right=8pt,top=6pt,bottom=6pt,
+  fonttitle=\bfseries\small\color{SpotterNavy},
+  colbacktitle=SpotterLight,
+  title={#1}
+}
+
+\lstset{
+  backgroundcolor=\color{CodeBg},
+  basicstyle=\ttfamily\footnotesize,
+  columns=fullflexible,
+  keepspaces=true,
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{SpotterBorder},
+  xleftmargin=4pt,
+  xrightmargin=4pt,
+  aboveskip=6pt,
+  belowskip=6pt,
+  showstringspaces=false
+}
+
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\begin{document}
+\emergencystretch=2em
+\pagenumbering{roman}
+
+% ==============================================================================
+% TITLE PAGE
+% ==============================================================================
+\begin{titlepage}
+  \thispagestyle{empty}
+  \begin{tikzpicture}[remember picture, overlay]
+    % Top full-bleed Spotter Navy band + crisp Teal accent rule
+    \fill[SpotterNavy] (current page.north west) rectangle ([yshift=-1.15in]current page.north east);
+    \fill[SpotterTeal] ([yshift=-1.15in]current page.north west) rectangle ([yshift=-1.15in-2pt]current page.north east);
+
+    % Bottom subtle full-bleed Navy trim bar
+    \fill[SpotterNavy] (current page.south west) rectangle ([yshift=0.2in]current page.south east);
+
+    % Spotter 4-dot vector mark + lowercase wordmark (left margin: 0.85in)
+    \begin{scope}[shift={([xshift=0.85in+0.21cm, yshift=-0.76in]current page.north west)}]
+      \fill[SpotterCoral] (0, 0.54) circle (0.207);
+      \fill[SpotterTeal]  (0, 0)    circle (0.207);
+      \fill[SpotterCyan]  (0.495, 0) circle (0.207);
+      \fill[SpotterIce]   (0.990, 0) circle (0.207);
+      \node[anchor=base west, inner sep=0pt] at (1.36, -0.14)
+        {\sffamily\bfseries\fontsize{24}{26}\selectfont\color{white}spotter};
+    \end{scope}
+
+    % Right-aligned header label inside top band
+    \node[anchor=east, inner sep=0pt] at ([xshift=-0.85in, yshift=-0.575in]current page.north east)
+      {\sffamily\small\color{SpotterMuted} Technical Documentation};
+  \end{tikzpicture}
+
+  \vspace*{1.9in}
+
+  {\color{SpotterTeal}\rule{1.1cm}{2.5pt}}
+  \vspace{0.22in}
+
+  {\sffamily\bfseries\fontsize{30}{36}\selectfont\color{SpotterNavy}
+  Weather-Aware Truck Routing\par}
+  \vspace{0.16in}
+
+  {\sffamily\fontsize{14}{20}\selectfont\color{SpotterSlate}
+  \textit{Architecture, Routing \& Risk Logic, and Resilience Design}\par}
+  \vspace{0.35in}
+
+  \begin{minipage}{0.85\linewidth}
+    \fontsize{10.5}{16}\selectfont\color{SpotterBody}
+    A full-stack React and Django application that evaluates multi-route commercial trucking corridors against forecasted wind, rain, and snow at each checkpoint's estimated arrival time. Designed around deterministic step-level geospatial interpolation, load-adjusted risk scoring, a 49-hour Canvas 2D weather heatmap, and multi-tier external provider fallbacks.
+  \end{minipage}
+
+  \vfill
+
+  {\color{SpotterBorder}\rule{\linewidth}{0.7pt}}
+  \vspace{0.18in}
+
+  {\small\sffamily
+  \renewcommand{\arraystretch}{1.55}
+  \begin{tabularx}{\linewidth}{@{}l@{\hspace{1.4em}}X@{\hspace{2.5em}}l@{\hspace{1.4em}}l@{}}
+    \textcolor{SpotterSlate}{Author} & \textcolor{SpotterNavy}{\textbf{Sahedul Islam Rony}} &
+    \textcolor{SpotterSlate}{Backend} & \textcolor{SpotterNavy}{\textbf{Django 5.2 \textperiodcentered\ DRF \textperiodcentered\ Python 3.14}} \\
+    \textcolor{SpotterSlate}{Date} & \textcolor{SpotterNavy}{\textbf{December 2026}} &
+    \textcolor{SpotterSlate}{Frontend} & \textcolor{SpotterNavy}{\textbf{React 19 \textperiodcentered\ TypeScript \textperiodcentered\ Leaflet}} \\
+  \end{tabularx}}
+  \vspace{0.3in}
+\end{titlepage}
+
+% ==============================================================================
+% TABLE OF CONTENTS
+% ==============================================================================
+\tableofcontents
+\newpage
+\pagenumbering{arabic}
+
+% ==============================================================================
+% 1. EXECUTIVE SUMMARY & RUBRIC ALIGNMENT
+% ==============================================================================
+\section{Executive Summary \& Rubric Alignment}
+
+The Spotter AI Weather-Aware Truck Routing application compares up to three distinct commercial truck routes between an origin and destination, evaluates weather risk along each route at the truck's \emph{projected arrival time} at every checkpoint, enforces load-weight wind restrictions, ranks eligible routes, and exposes an interactive 49-frame (0--48 hour) weather heatmap on the map.
+
+Rather than relying on heavy third-party map plugins or external databases, the implementation prioritizes \textbf{correctness, deterministic math, zero-key onboarding, sub-frame UI responsiveness, and graceful degradation} under external API outages or rate limits.
+
+\subsection{Alignment with Assessment Evaluation Rubric}
+
+\begin{table}[h!]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabularx}{\linewidth}{@{}p{0.18\linewidth} p{0.27\linewidth} Y@{}}
+    \toprule
+    \textbf{Rubric Weight} & \textbf{Criterion} & \textbf{Key Architectural \& Algorithmic Implementations} \\
+    \midrule
+    \textbf{40\%} & Routes, Weather, Risk \& Recommendation Logic &
+    Valhalla \code{costing="truck"} with detour exclusion retries; Haversine step-level geometry \& speed interpolation (\code{routes.py}); Open-Meteo batched hourly retrieval + instantaneous wind interpolation vs.\ preceding-hour precipitation (\code{weather.py}); strict \code{bisect\_right} thresholds + load escalation + halfway Voronoi mileage weighting + 4-tier tie-breaker (\code{risk.py}). \\
+    \addlinespace[4pt]
+    \textbf{40\%} & UI, Map \& Heatmap Smoothness and Performance &
+    All 49 hourly frames pre-bundled in one gzipped API payload (zero network calls during scrubbing); custom Canvas 2D weather pane (\code{weather.ts}) with \code{requestAnimationFrame} coalescing, viewport culling, painter's order sorting, and zoom-adaptive corridor gap-filling; Leaflet \code{preferCanvas: true}; React \code{createPortal} popup comparing Arrival ETA vs.\ +Xh. \\
+    \addlinespace[4pt]
+    \textbf{15\%} & Code Quality &
+    Strict modular separation (\code{providers.py}, \code{routes.py}, \code{weather.py}, \code{risk.py}, \code{serializers.py}, \code{views.py}; \code{trip.ts}, \code{weather.ts}, focused React components); 33 backend tests + 11 frontend tests; Ruff + Oxlint + TypeScript strict build; GitHub Actions PR CI. \\
+    \addlinespace[4pt]
+    \textbf{5\%} & Documentation \& Walkthrough &
+    Root, backend, and frontend \code{README.md} guides; interactive in-app Weather Risk Guide modal; \code{/test} connectivity diagnostics; structured technical report and Loom script. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{End-to-End System Architecture}
+
+\begin{archbox}{High-Level Request \& Fallback Topology}
+\begin{Verbatim}[fontsize=\footnotesize]
++-------------------------------------------------------------------------+
+| React 19 + TypeScript + Vite SPA (assesment/frontend)                   |
+|  - TripForm & AddressField (debounced 300ms autocomplete, ARIA combobox)  |
+|  - RouteList (cards, 4-tier recommendation, checkpoint ETA breakdown)   |
+|  - TripMap (Leaflet Canvas routes/markers + Portal dual-time popup)     |
+|  - Forecast + weatherLayer (Canvas 2D heatmap, 0-48h rAF playback)      |
++------------------------------------+------------------------------------+
+                                     | POST /api/routes/ (AbortController + 90s timeout)
+                                     | GET  /api/locations/?q=...  |  GET /api/health/
+                                     v
++-------------------------------------------------------------------------+
+| Django 5.2 + DRF API (assesment/backend) -- GZip + CORS + LocMemCache   |
+|                                                                         |
+|  1. TripSerializer: UTC check, future window <=16d, distinct endpoints   |
+|  2. Concurrent Geocoding (ThreadPoolExecutor, max_workers=2):           |
+|       KNOWN_PLACES / Autocomplete Coords -> Photon -> Nominatim         |
+|  3. Truck Routing (routing/routes.py):                                  |
+|       Valhalla (alternates=2 + 0.5 & 1/3 detours)                       |
+|       -> Fallback: last-good cache (24h) -> wilmington-pittsburgh.json.gz|
+|  4. Deduplicated Weather Fetch (routing/weather.py):                    |
+|       Open-Meteo (batches of 50, workers=3, 1x timeout retry)           |
+|       -> Fallback (US bounds): NOAA NWS gridpoints (workers=6)          |
+|       -> Graceful Degradation: forecast_available=false (routes-only)   |
+|  5. Risk & Recommendation (routing/risk.py):                            |
+|       Classify (Wind/Rain/Snow + Load) -> Halfway Miles -> 4-tier Rank  |
++-------------------------------------------------------------------------+
+\end{Verbatim}
+\end{archbox}
+
+% ==============================================================================
+% 2. TECHNOLOGY STACK & ARCHITECTURAL DECISIONS
+% ==============================================================================
+\section{Technology Stack \& Architectural Decisions}
+
+\subsection{Backend Stack (\code{assesment/backend/})}
+
+\begin{itemize}
+  \item \textbf{Python 3.14 \& Django 5.2.20 + Django REST Framework 3.18.3:} Provides declarative request validation (\code{TripSerializer}), clean HTTP status handling via DRF exceptions (\code{ValidationError}, custom \code{ProviderError}, \code{ProviderTimeout}, \code{NoRoute}), and JSON rendering. In production (\code{ON\_RENDER}), DRF restricts renderers to \code{JSONRenderer} only (disabling the browsable HTML API).
+  \item \textbf{Zero-Dependency HTTP Client (\code{urllib.request}):} All external API calls flow through a single centralized helper \code{fetch\_json()} in \code{routing/providers.py}, keeping \code{requirements.txt} minimal (7 packages total) and giving deterministic control over timeouts, headers (\code{User-Agent}, \code{X-Client-Id}), error translation, and test mocking.
+  \item \textbf{Middleware Pipeline (\code{config/settings.py}):} Includes \code{CorsMiddleware} (scoped via \code{CORS\_URLS\_REGEX} = \code{r"\textasciicircum{}/api/"} to \code{FRONTEND\_ORIGIN}) and Django's \code{GZipMiddleware}, which shrinks the 49-hour heatmap and GeoJSON route payload over the wire.
+  \item \textbf{Stateless / Ephemeral SQLite:} The demo requires no database writes per trip request. SQLite (\code{db.sqlite3}) exists only for Django's standard app/migration readiness, keeping trip planning stateless and fast.
+  \item \textbf{Concurrency \& In-Process Caching:} Uses Python's \code{ThreadPoolExecutor} for parallel geocoding (\code{max\_workers=2}), Open-Meteo batching (\code{max\_workers=3}), and NOAA NWS grid lookups (\code{max\_workers=6}), paired with Django's default per-process \code{LocMemCache}.
+  \item \textbf{Production WSGI (\code{render.yaml}):} Served by Gunicorn:
+  \begin{lstlisting}
+gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120
+  \end{lstlisting}
+  Running 1 worker with 4 threads is an intentional choice for Render's free tier: it keeps memory footprint small while allowing all threads to share the same in-process \code{LocMemCache} (geocoding, routes, weather, and \code{last-good} fallback snapshots).
+\end{itemize}
+
+\subsection{Frontend Stack (\code{assesment/frontend/})}
+
+\begin{itemize}
+  \item \textbf{React 19.3.1 + TypeScript ($\sim$7.0.2) + Vite 8.4.0:} Leverages modern React 19 primitives such as \code{useEffectEvent} (for safely triggering the initial example trip without lint/dependency footguns) and \code{createPortal} (to render React-managed JSX inside Leaflet's imperative popup DOM container).
+  \item \textbf{Leaflet 1.9.4 (Direct Imperative Integration):} Instead of wrapper libraries like \code{react-leaflet}, \code{TripMap.tsx} owns one \code{L.Map} instance directly via \code{useRef} and clean \code{useEffect} lifecycles. This allows fine-grained control over \code{preferCanvas: true}, \code{L.canvas(\{ tolerance: 5 \})}, \code{zoomSnap: 0.25}, a dedicated \code{weather} pane (\code{zIndex: 350}), and a custom Canvas 2D heatmap overlay (\code{weather.ts}).
+  \item \textbf{Bespoke CSS Architecture (\code{src/index.css}, 306 lines):} Zero CSS framework overhead. Uses CSS Grid/Flexbox, custom properties, \code{@fontsource-variable/inter}, Lucide React icons, \code{tabular-nums} for aligned telemetry, responsive breakpoints (\code{1120px}, \code{870px}, \code{760px}, \code{380px}, plus viewport-height media queries), and \code{prefers-reduced-motion}.
+\end{itemize}
+
+\subsection{Containerization, Tooling \& Deployment}
+
+\begin{itemize}
+  \item \textbf{Local Development (\code{compose.yaml}, \code{Makefile}):} Two Docker services (\code{backend} on \code{127.0.0.1:8000}, \code{frontend} Vite dev server on \code{127.0.0.1:5173} proxying \code{/api} to \code{http://backend:8000}). The backend container exposes a Docker healthcheck polling \code{/api/health/} every 2s during the 15s \code{start\_period}, then every 30s (5s timeout, 3 retries); \code{frontend} waits on \code{service\_healthy}.
+  \item \textbf{Developer Commands (\code{Makefile}):} Provides \code{make dev}, \code{make smoke}, \code{make build} (verifying the production Vite/TSC Docker build stage), \code{make lint} (Oxlint + Ruff check + Ruff format check), \code{make test}, \code{make test-frontend}, \code{make test-backend}, and \code{make check}.
+  \item \textbf{Render Blueprint (\code{render.yaml}):} Provisions two services on branch \code{main}:
+    \begin{enumerate}
+      \item \code{spotter-route-api} (Python free web service, \code{PYTHON\_VERSION=3.14.8}, auto-generated \code{SECRET\_KEY}, \code{healthCheckPath: /api/health/}).
+      \item \code{spotter-route-planner} (Static site, \code{NODE\_VERSION=24}, \code{VITE\_API\_BASE\_URL} injected automatically from \code{spotter-route-api}'s \code{RENDER\_EXTERNAL\_URL}, SPA fallback rewrite \code{/* -> /index.html}).
+    \end{enumerate}
+\end{itemize}
+
+% ==============================================================================
+% 3. API SURFACE, VALIDATION & REQUEST LIFECYCLE
+% ==============================================================================
+\section{API Surface, Input Validation \& Request Lifecycle}
+
+\subsection{REST Endpoints (\code{config/urls.py})}
+
+\begin{table}[h!]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabularx}{\linewidth}{@{}l l Y@{}}
+    \toprule
+    \textbf{Endpoint} & \textbf{Method} & \textbf{Purpose \& Behavior} \\
+    \midrule
+    \code{/api/health/} & \code{GET} & Process liveness check returning HTTP 200 \code{\{"status": "ok"\}} independently of external providers. Used by Docker, Render, \code{make smoke}, and the frontend \code{/test} diagnostic page. \\
+    \code{/api/locations/?q=...} & \code{GET} & Autocomplete place search. Trims \code{q}; returns \code{[]} immediately if length is outside \code{3..200}. Returns up to 5 deduplicated \code{\{name, lat, lon\}} matches. \\
+    \code{/api/routes/} & \code{POST} & Plans up to 3 truck routes, computes checkpoint weather at ETA, applies load-weight risk rules, ranks routes, and returns 49 hourly heatmap frames. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Input Validation (\code{routing/serializers.py})}
+
+Before any external API is called, \code{TripSerializer} enforces strict input invariants:
+\begin{itemize}
+  \item \textbf{Origin \& Destination:} Required strings (\code{max\_length=200}), plus optional \code{origin\_coordinates} and \code{destination\_coordinates} (\code{lat} in $[-90, 90]$, \code{lon} in $[-180, 180]$) passed when a user selects an autocomplete suggestion. Rejects identical casefolded strings before geocoding, and \code{plan\_trip} rejects resolved identical coordinates after geocoding.
+  \item \textbf{Departure Time (\code{DepartureField}):} Rejects timezone-naive timestamps (\emph{"Include a UTC offset or Z."}). Ensures departure is at or after the current UTC minute (\code{now.replace(second=0, microsecond=0)}) and no later than \code{last\_forecast\_hour() - 48h} so the full 0--48 hour heatmap window stays within Open-Meteo's 16-day forecast horizon.
+  \item \textbf{Load Weight \& Interval:} \code{load\_weight\_lb} must be an integer $\ge 0$. \code{interval\_miles} must be in \code{\{10, 25, 50\}} (defaults to \code{25}).
+\end{itemize}
+
+\subsection{Step-by-Step \code{plan\_trip} Execution Flow (\code{routing/views.py})}
+
+\begin{enumerate}
+  \item \textbf{Validation:} \code{TripSerializer.is\_valid(raise\_exception=True)} parses and validates inputs. Invalid payloads fail fast with HTTP 400 without touching external providers.
+  \item \textbf{Concurrent Endpoint Resolution:} A 2-worker \code{ThreadPoolExecutor} resolves \code{origin} and \code{destination} in parallel. If the frontend supplied coordinates from an autocomplete selection, geocoding is skipped entirely for that endpoint; otherwise \code{geocode()} runs.
+  \item \textbf{Truck Route Discovery \& Sampling:} \code{truck\_routes(origin, destination, interval)} returns 1 to 3 \code{Route} objects containing GeoJSON \code{LineString} coordinates and distance/time-sampled \code{Checkpoint} objects.
+  \item \textbf{Station Coordinate Deduplication:} \code{points} is built via \code{dict.fromkeys(...)} over all \code{cp.position} coordinates across the routes. This preserves insertion order while deduplicating shared stops or overlapping highway segments, assigning each unique point a zero-based \code{station\_id}.
+  \item \textbf{Forecast Horizon Check \& Retrieval:} Computes the latest arrival offset (\code{max} of \code{cp.elapsed\_seconds}) and invokes \code{forecasts(points, departure, arrival)}. If weather providers fail (\code{ProviderError} or \code{ProviderTimeout}), \code{plan\_trip} logs a sanitized warning (\code{"Forecast unavailable: ..."}) and sets \code{stations = None} to degrade gracefully into routes-only mode.
+  \item \textbf{Checkpoint Scoring, Summarization \& Heatmap Assembly:}
+    \begin{itemize}
+      \item \code{route\_result()} computes each checkpoint's \code{eta} from \code{departure} and \code{cp.elapsed\_seconds}, calls \code{reading(hourly, eta, load)}, and summarizes mileage by risk.
+      \item \code{recommend(results)} selects the optimal route ID (or \code{None} if every route contains \code{NO\_TRAVEL}).
+      \item \code{heatmap(stations, departure, load)} evaluates \code{reading()} across all unique stations for hours $h \in \{0, 1, \dots, 48\}$ (\code{49} total timestamps).
+    \end{itemize}
+\end{enumerate}
+
+\subsection{HTTP Status Codes \& Frontend Error Mapping}
+
+\begin{table}[h!]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.22}
+  \begin{tabularx}{\linewidth}{@{}l l Y@{}}
+    \toprule
+    \textbf{HTTP Status} & \textbf{Backend Exception} & \textbf{Frontend User Message (\code{trip.ts})} \\
+    \midrule
+    \code{400} & \code{ValidationError} & Field-specific message (past departure, beyond forecast window, identical stops, location not found, invalid load/interval). \\
+    \code{422} & \code{NoRoute} & \emph{"This route is too long. Choose a closer stop."} (Valhalla \code{TooBig}/154) or \emph{"We couldn't find a truck route between these stops..."} \\
+    \code{502} & \code{ProviderError} & \emph{"[Location search | Truck routing | Weather forecast] is temporarily unavailable. Please try again in a moment."} \\
+    \code{504} & \code{ProviderTimeout} & Same service-friendly retry message as 502, logged cleanly as timeout on backend. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% ==============================================================================
+% 4. CORE ALGORITHMIC LOGIC (DEEP DIVE)
+% ==============================================================================
+\section{Core Algorithmic Logic (Deep Dive)}
+
+\subsection{3-Route Truck Discovery \& Detour Generation (\code{routing/routes.py})}
+
+The backend queries the public Valhalla routing API (\code{https://valhalla1.openstreetmap.de/route}) with:
+\begin{lstlisting}
+params = {
+  "locations": locations, "costing": "truck", "alternates": 2,
+  "format": "osrm", "shape_format": "geojson",
+  "directions_type": "maneuvers", "exclude_locations": [],
+}
+\end{lstlisting}
+
+Because road networks sometimes yield fewer than 3 routes from a single \code{alternates=2} call (or return identical corridor geometry), \code{truck\_routes()} iterates over \code{fraction in (None, 0.5, 1/3)}:
+\begin{enumerate}
+  \item \textbf{Pass 1 (\code{None}):} Standard request asking for 1 primary + 2 alternates. Deduplicates routes by exact \code{route.geometry} equality. If 3 distinct routes are returned, stops immediately.
+  \item \textbf{Pass 2 (\code{0.5}):} If $< 3$ routes were found, picks the midpoint vertex \code{path[int(len(path) * 0.5)]} from each already-discovered route and passes them in \code{exclude\_locations} to force Valhalla onto an alternate highway corridor.
+  \item \textbf{Pass 3 (\code{1/3}):} If a shared midpoint still failed to produce 3 routes, retries using the $1/3$-way vertex \code{path[int(len(path) * (1/3))]} (skipping if \code{avoid} is unchanged).
+  \item \textbf{Partial Route Tolerance:} If an exclusion attempt raises \code{NoRoute} or \code{ProviderError}/\code{ProviderTimeout} \emph{after} at least 1 valid route was already collected, those valid routes are preserved rather than failing the request. The UI explicitly informs the user when fewer than 3 distinct truck routes exist.
+\end{enumerate}
+
+\subsection{Geometry-Following Checkpoint Sampling \& ETA Interpolation}
+
+A key correctness detail in \code{sample\_route(raw, interval)} is that checkpoints are \emph{not} computed by dividing total distance linearly across the whole trip. Instead, sampling follows each turn-by-turn maneuver step:
+
+\begin{enumerate}
+  \item \textbf{Proportional Drift Normalization:} Provider route totals (\code{raw["distance"]} in meters, \code{raw["duration"]} in seconds) can differ slightly from the sum of maneuver steps due to rounding. \code{sample\_route} computes \code{miles = round(raw["distance"] / 1609.344, 4)} and scales every step's distance and duration proportionally:
+  \[
+    \text{length}_{\text{step}} = \frac{d_{\text{step}}}{\sum d_i} \cdot \text{miles}, \qquad
+    \text{duration}_{\text{step}} = \frac{t_{\text{step}}}{\sum t_i} \cdot \text{seconds}.
+  \]
+  \item \textbf{Step-Level Speed \& ETA:} Because each maneuver step has its own \code{length} and \code{duration}, checkpoints along interstate segments advance rapidly in ETA while urban/arterial steps advance more slowly.
+  \item \textbf{Haversine Arc-Length Interpolation:} Within any step crossed by a target mile marker (\code{target = 10, 20, ...} or \code{25, 50, ...} or \code{50, 100, ...}), the algorithm computes cumulative angular Haversine distances (\code{arc\_length}) along the step's polyline vertices using \code{itertools.accumulate} and \code{pairwise}, locates the bracketing segment via \code{bisect\_left}, and linearly interpolates longitude and latitude (rounded to 6 decimal places).
+  \item \textbf{Exact Endpoints Without Duplication:} The origin \code{(geometry[0], mile=0, elapsed=0)} is prepended, the loop runs strictly while \code{target < miles}, and the destination \code{(geometry[-1], mile=miles, elapsed=seconds)} is appended once at the end---guaranteeing no duplicate endpoint checkpoints even when \code{miles} is shorter than \code{interval} or an exact multiple of \code{interval}.
+\end{enumerate}
+
+\subsection{Weather Fetching \& Temporal Alignment (\code{routing/weather.py})}
+
+\subsubsection{Forecast Window \& Batching}
+For a trip departing at $t_{\text{dep}}$ with maximum route arrival $t_{\text{arr}}$, the backend aligns the window to whole UTC hours:
+\[
+  \text{start} = \lfloor t_{\text{dep}} \rfloor_{\text{hour}}, \qquad
+  \text{end} = \text{start} + \left\lceil \frac{\max(t_{\text{dep}} + 48\text{h},\; t_{\text{arr}}) - \text{start}}{1\text{h}} \right\rceil \cdot 1\text{h}.
+\]
+Unique coordinates are grouped via \code{itertools.batched(points, 50)} and fetched concurrently (\code{ThreadPoolExecutor} with \code{max\_workers=3}) from Open-Meteo (\code{api.open-meteo.com/v1/forecast}, or \code{customer-api.open-meteo.com} if \code{OPEN\_METEO\_API\_KEY} is configured). Every response is validated for exact timestamp array equality (\code{hourly["time"] == times}) and non-negative finite measurements.
+
+\subsubsection{Instantaneous Wind vs.\ Preceding-Hour Precipitation (\code{reading()})}
+For any target timestamp $t$ (either a checkpoint ETA or a slider frame \code{departure + h * 1h}), \code{offset = (t.timestamp() - hourly["time"][0]) / 3600}, with \code{left = int(offset)} and \code{right = ceil(offset)}:
+\begin{itemize}
+  \item \textbf{Wind Speed (Instantaneous):} Linearly interpolated between bracketing hours (rounded to 3 decimals):
+  \[
+    \text{wind}(t) = w_{\text{left}} + (w_{\text{right}} - w_{\text{left}}) \cdot (\text{offset} - \text{left}).
+  \]
+  \item \textbf{Rain \& Snow (Hourly Accumulation):} Open-Meteo precipitation values represent totals for the \emph{preceding hour} ending at each timestamp. Therefore, \code{reading()} reads index \code{right = ceil(offset)} (the hour ending at or immediately after the truck's ETA) and sums \code{rain[right] + showers[right]} for total liquid rain rate, with \code{snowfall[right]} for snow rate.
+\end{itemize}
+
+\subsubsection{NOAA NWS Gridpoint Conversion (\code{\_fetch\_nws\_forecasts})}
+When Open-Meteo fails on a U.S.\ route, the NWS fallback queries \code{api.weather.gov/points/} (by \code{lat,lon}) to obtain \code{forecastGridData} URLs (validated to enforce \code{https} and host \code{api.weather.gov}), deduplicates shared NWS 2.5\,km grid cells, and expands ISO-8601 \code{validTime} intervals (\code{start/P...T...}):
+\begin{itemize}
+  \item Instantaneous \code{windSpeed} matches intervals via $t_0 \le t < t_1$ (plus the final endpoint $t = \text{last\_end}$).
+  \item Accumulation fields (\code{quantitativePrecipitation}, \code{snowfallAmount}) match $t_0 < t \le t_1$, convert WMO/NWS units (\code{km/h}, \code{m/s}, \code{kn}/\code{kt}, \code{mph}; \code{mm}, \code{cm}, \code{m}, \code{in}), and divide multi-hour totals by duration in hours: \code{value /= (t1 - t0) / 3600}.
+  \item Missing coverage raises \code{ValueError} (never silently defaults to zero).
+\end{itemize}
+
+\subsection{Risk Classification, Load Weight Rules \& Recommendation (\code{routing/risk.py})}
+
+\subsubsection{Threshold Matrix \& Boundary Semantics}
+
+\code{Risk} is an \code{IntEnum} ordered \code{LOW=0, MODERATE=1, HIGH=2, SEVERE=3, NO\_TRAVEL=4}. Using Python's \code{bisect\_right}, shared lower bounds always map to the higher severity band (e.g., $25\text{ mph}$ wind is \code{MODERATE}; $0.10\text{ in/hr}$ rain is \code{MODERATE}), while exact severe upper limits ($1.00\text{ in/hr}$ rain, $3.0\text{ in/hr}$ snow) remain \code{SEVERE} and only strictly greater values trigger \code{NO\_TRAVEL}.
+
+\begin{table}[h!]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.28}
+  \begin{tabularx}{\linewidth}{@{}l c c c c c@{}}
+    \toprule
+    \textbf{Condition} & \textbf{Low (0)} & \textbf{Moderate (1)} & \textbf{High (2)} & \textbf{Severe (3)} & \textbf{No Travel (4)} \\
+    \midrule
+    Wind (base) & $<25\text{ mph}$ & $25\text{--}<35$ & $35\text{--}<45$ & $45\text{--}<55$ & $\ge 55\text{ mph}$ \\
+    Rain (\code{rain+showers}) & $<0.10\text{ in/hr}$ & $0.10\text{--}<0.25$ & $0.25\text{--}<0.50$ & $0.50\text{--}1.00$ & $>1.00\text{ in/hr}$ \\
+    Snow (\code{snowfall}) & $<0.5\text{ in/hr}$ & $0.5\text{--}<1.0$ & $1.0\text{--}<2.0$ & $2.0\text{--}3.0$ & $>3.0\text{ in/hr}$ \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsubsection{Heavy-Load Escalation Rules}
+Cargo weight (\code{load\_weight\_lb}) escalates wind risk using strict inequalities (\code{>}):
+\begin{itemize}
+  \item $\text{wind} \ge 55\text{ mph} \implies \text{NO\_TRAVEL}$ for any load.
+  \item $\text{wind} \ge 45\text{ mph} \;\land\; \text{load} > 30{,}000\text{ lb} \implies \text{NO\_TRAVEL}$ (at exactly $30{,}000\text{ lb}$, remains \code{SEVERE}).
+  \item $\text{wind} \ge 35\text{ mph} \;\land\; \text{load} > 40{,}000\text{ lb} \implies \text{SEVERE}$ (at exactly $40{,}000\text{ lb}$, remains \code{HIGH}).
+\end{itemize}
+The overall checkpoint risk is \code{Risk(max(wind, rain, snow))}.
+
+\subsubsection{Halfway Mileage Attribution \& Distance-Weighted Average Risk}
+Rather than treating all checkpoints equally (which over-weights short final tails, e.g., a $0.3\text{ mi}$ final segment), \code{summarize(checkpoints)} partitions every road segment \code{(start, end)} in half:
+\[
+  \text{half} = \frac{\text{end.mile} - \text{start.mile}}{2}, \qquad
+  m_{\text{risk(start)}} \mathrel{+}= \text{half}, \qquad
+  m_{\text{risk(end)}} \mathrel{+}= \text{half}.
+\]
+Thus, $\sum_{r=0}^{4} m_r = D$ (exact route mileage). The distance-weighted average risk is:
+\[
+  \text{average\_risk} = \operatorname{round}\!\left(\frac{1}{D} \sum_{r=0}^{4} r \cdot m_r,\; 8\right), \qquad r \in \{0, 1, 2, 3, 4\}.
+\]
+
+\subsubsection{4-Tier Route Recommendation (\code{recommend()})}
+\begin{enumerate}
+  \item \textbf{Safety Veto:} Any route with \code{summary["max\_risk"] == "NO\_TRAVEL"} is excluded. If all routes are vetoed, \code{recommended\_route\_id} is \code{null}, and the UI displays an explicit no-travel alert.
+  \item \textbf{Lexicographic Ranking:} Among eligible routes, \code{recommend()} selects the minimum under the 4-tuple:
+  \[
+    \big(\text{miles}[\text{SEVERE}],\;\; \text{miles}[\text{HIGH}],\;\; \text{average\_risk},\;\; \text{duration\_seconds}\big).
+  \]
+\end{enumerate}
+
+% ==============================================================================
+% 5. EXTERNAL INTEGRATIONS, CACHING & FALLBACK ARCHITECTURE
+% ==============================================================================
+\section{External Integrations, Caching \& Fallback Architecture}
+
+Because public geospatial APIs (\code{photon.komoot.io}, \code{valhalla1.openstreetmap.de}, \code{api.open-meteo.com}) enforce rate limits or experience transient outages---especially from shared cloud hosting IPs like Render---the application implements a comprehensive defense-in-depth fallback stack.
+
+\subsection{Complete Multi-Layer Fallback Matrix}
+
+\begin{longtable}{@{}p{0.18\linewidth} p{0.20\linewidth} p{0.38\linewidth} p{0.18\linewidth}@{}}
+  \toprule
+  \textbf{Subsystem} & \textbf{Failure / Edge Trigger} & \textbf{Fallback Mechanism} & \textbf{Location / UI Signal} \\
+  \midrule
+  \endhead
+  Default Demo Geocoding & Photon mis-matched house \#100 or geocoder down & \code{KNOWN\_PLACES} dictionary in \code{settings.py} maps exact verified coordinates for \code{251 little falls dr, wilmington, de 19808} and \code{pittsburgh, pa}. & Transparent; demo loads even if Photon \& Nominatim fail. \\
+  \addlinespace[4pt]
+  Autocomplete Re-Geocode Bypass & User picks a place from dropdown suggestions & Frontend attaches \code{origin\_coordinates} / \code{destination\_coordinates} to \code{POST /api/routes/}; \code{views.py} skips \code{geocode()} entirely. & Faster planning; eliminates ambiguity. \\
+  \addlinespace[4pt]
+  Geocoding \& Suggestions & Photon HTTP 429/5xx or timeout & Automatic fallback to OpenStreetMap \code{nominatim.openstreetmap.org/search} (\code{limit=1} for geocode, \code{limit=5} with postcode for suggestions). & Logged warning; transparent to user. \\
+  \addlinespace[4pt]
+  Multi-Route Discovery & Valhalla returns $<3$ routes on initial call & Up to 2 detour retries excluding vertices at $50\%$ and $1/3$ of discovered paths; partial 1--2 valid routes kept if detours fail. & \code{RouteList} notice: \emph{"fewer than three distinct truck routes."} \\
+  \addlinespace[4pt]
+  Routing Outage Snapshot & Valhalla unavailable or times out with 0 routes & \code{saved\_routes()} checks in-memory \code{last-good:<key>} (24h TTL), then bundled gzip snapshot \code{routing/data/} \code{wilmington-pittsburgh.json.gz} (25/50 mi). Still fetches \emph{live} weather. & \code{routes\_saved\_on} banner: \emph{"Truck routing is unavailable. Showing routes saved on..."} \\
+  \addlinespace[4pt]
+  Weather Transient Timeout & Open-Meteo or NWS grid request times out & Single automatic synchronous retry inside \code{fetch\_batch()} / \code{\_nws\_grid\_properties()} before triggering provider fallback. & Transparent if retry succeeds. \\
+  \addlinespace[4pt]
+  Weather Provider Outage & Open-Meteo rate-limited (429) or down & If all route checkpoints lie inside \code{\_in\_us\_bounds()} (CONUS, AK, HI, PR), falls back to NOAA NWS (\code{api.weather.gov}) gridpoints. & Logged warning; full risk \& heatmap computed normally. \\
+  \addlinespace[4pt]
+  Total Weather Outage & Both Open-Meteo \& NWS fail (or non-US route outage) & \code{plan\_trip} catches \code{ProviderError}/\code{ProviderTimeout}, returns \code{forecast\_available: false}, \code{heatmap: null}, \code{recommended\_route\_id: null}, \code{risk: null}. & \code{RouteList} warning banner; risks show \emph{"Unassessed"}; routes \& ETAs remain usable. \\
+  \addlinespace[4pt]
+  In-Flight Request Races & User edits form during slow API call & \code{App.tsx} calls \code{AbortController.abort()}, clears loading, marks old results \code{dirty} (\code{stale} banner); \code{fetchTrip} adds \code{90s} timeout. & Yellow stale-trip banner until resubmitted. \\
+  \addlinespace[4pt]
+  Map Tile Failures & OSM tile server blocked/slow & \code{TripMap.tsx} listens for Leaflet \code{tileerror} / \code{tileload} events without blocking route/heatmap interaction. & Subtle bottom-left \emph{"Some map tiles could not load."} \\
+  \bottomrule
+\end{longtable}
+
+\subsection{Caching Strategy (\code{django.core.cache})}
+
+Every cache key uses deterministic SHA-256 hashing or canonical coordinate serialization to prevent key collisions and keep public API usage minimal:
+
+\begin{table}[h!]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.22}
+  \begin{tabularx}{\linewidth}{@{}l l l Y@{}}
+    \toprule
+    \textbf{Cache Key Prefix} & \textbf{TTL} & \textbf{Module} & \textbf{Purpose} \\
+    \midrule
+    \code{trip-place:<sha256>} & 86{,}400s (24h) & \code{providers.py} & Geocoded coordinates for resolved origin/destination strings. \\
+    \code{trip-suggest:<sha256>} & 3{,}600s (1h) & \code{providers.py} & Casefolded autocomplete suggestion lists. \\
+    \code{routes:<locs>:<interval>} & 3{,}600s / 300s / 60s & \code{routes.py} & Sampled routes: 1h for full 3 routes, 5m if $<3$ routes, 60s if serving saved fallback routes (so recovery happens quickly). \\
+    \code{last-good:routes:...} & 86{,}400s (24h) & \code{routes.py} & Most recent live Valhalla routes + ISO date for fallback reuse. \\
+    \code{weather:<sha256>} & 600s (10m) & \code{weather.py} & Hourly Open-Meteo batch responses per \code{start:end:batch}. \\
+    \code{nws-point:<lat>,<lon>} & 86{,}400s (24h) & \code{weather.py} & Static NOAA NWS \code{forecastGridData} URL mapping per coordinate. \\
+    \code{nws-grid:<sha256>} & 600s (10m) & \code{weather.py} & Expanded NWS gridpoint wind, rain, and snow series. \\
+    \code{@lru\_cache(maxsize=1)} & Process lifetime & \code{routes.py} & Decompressed \code{wilmington-pittsburgh.json.gz} snapshot. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+% ==============================================================================
+% 6. FRONTEND ARCHITECTURE, MAP & HEATMAP PERFORMANCE
+% ==============================================================================
+\section{Frontend Architecture, Map \& Heatmap Performance}
+
+\subsection{Component Architecture \& State Ownership}
+
+\begin{itemize}
+  \item \textbf{\code{App.tsx} (Root State Coordinator):} Holds \code{draft}, \code{trip}, \code{planId}, \code{routeId}, \code{point} (inspected checkpoint), \code{loading}, \code{error}, \code{expanded}, and \code{dirty}. Incrementing \code{planId} and passing \code{key=\{planId\}} to \code{RouteList} and \code{Forecast} cleanly resets expanded checkpoint drawers and timeline playback whenever a new trip loads.
+  \item \textbf{\code{AddressField.tsx} (Accessible Autocomplete):} Implements an ARIA \code{combobox} + \code{listbox} with 300ms debounced \code{/api/locations/} fetches, \code{AbortController} cancellation on each keystroke, and full keyboard support (\code{ArrowDown}, \code{ArrowUp}, \code{Enter}, \code{Escape}). Uses \code{onMouseDown=\{e => e.preventDefault()\}} on suggestion rows so clicking an option does not fire \code{onBlur} prematurely before selection.
+  \item \textbf{\code{TripForm.tsx}:} Provides origin/destination inputs, one-click location swap button (swapping both labels and cached \code{Place} coordinates), local \code{datetime-local} picker (converted to UTC ISO-8601 on submit), integer load weight input, and segmented 10 / 25 / 50 mile radio controls.
+  \item \textbf{\code{RouteList.tsx}:} Displays route cards colored to match map polylines (\code{\#2663ed}, \code{\#8353c6}, \code{\#52708c}), \emph{Recommended} badge, duration/mileage/max-risk/ETA summaries, and an expandable checkpoint table (\code{tabular-nums}) showing severe miles, high miles, and average risk.
+\end{itemize}
+
+\subsection{High-Performance Canvas 2D Weather Heatmap (\code{frontend/src/weather.ts})}
+
+A primary evaluation focus (40\% weight) is map and heatmap smoothness. Rather than updating hundreds of DOM SVG elements or issuing API calls on slider movement, \code{weatherLayer()} implements a bespoke HTML5 Canvas 2D renderer inside a dedicated Leaflet map pane:
+
+\begin{enumerate}
+  \item \textbf{Zero-Request 49-Frame Scrubbing:} The single \code{POST /api/routes/} response pre-computes \code{heatmap.times} (49 timestamps, \code{0h..+48h}) and all station \code{hourly[0..48]} entries. Dragging the range slider or running the 750\,ms auto-play loop performs zero network I/O.
+  \item \textbf{Dedicated Map Pane \& Desaturated Basemap:} \code{TripMap.tsx} creates a custom Leaflet pane (\code{zIndex: 350}) below route polylines/markers and applies CSS desaturation (\code{filter: saturate(.48) brightness(1.055) contrast(.93); opacity: .84}) to OpenStreetMap tiles so risk colors pop clearly without visual clutter. The canvas uses \code{leaflet-zoom-hide} and \code{pointer-events: none}.
+  \item \textbf{\code{requestAnimationFrame} Frame Coalescing:} \code{setHour(next)} calls \code{cancelAnimationFrame(frame); frame = requestAnimationFrame(paint)}. Rapid slider dragging drops redundant intermediate frames and guarantees at most one canvas repaint per browser vsync.
+  \item \textbf{Move/Resize Separation \& Viewport Culling:} Expensive coordinate projections (\code{latLngTo\-ContainerPoint}) and pixel-scale math run \emph{only} on \code{moveend resize} via \code{reposition()}, storing screen-space \code{samples}. Samples outside the viewport bounds padded by \code{radius} are culled before painting.
+  \item \textbf{Zoom-Adaptive Corridor Gap Filling (\code{fillGaps()}):} At the corridor anchor point, \code{reposition()} computes \code{milesPerPixel} and clamps gradient radius between $38\text{ px}$ and $150\text{ px}$:
+  \[
+    \text{radius} = \max\!\Big(38,\;\min\!\big(150,\; \tfrac{\text{interval\_miles} \times 1.12}{\text{milesPerPixel}}\big)\Big).
+  \]
+  When zoomed in closely such that $\text{interval\_miles} > \text{radius} \times \text{milesPerPixel}$, \code{fillGaps()} walks the route polyline and inserts intermediate visual draw points spaced at $0.75 \times \text{radius} \times \text{milesPerPixel}$, inheriting the nearest checkpoint's \code{station\_id} by mileage. This eliminates dotted gaps along highways while explicitly adding \emph{zero} fabricated weather measurements.
+  \item \textbf{Painter's Order \& Intensity Opacity:} \code{paint()} sorts visible samples ascending by \code{Risk} level so severe weather always draws on top of mild weather. Each sample renders a smooth 3-stop radial gradient (\code{ef} $\to$ \code{72} $\to$ \code{00}) with opacity modulated by weather intensity:
+  \[
+    \text{intensity} = \min\!\left(1,\; \max\!\left(\frac{\text{wind}}{25},\; \frac{\text{rain}}{0.1},\; \frac{\text{snow}}{0.5}\right)\right), \qquad
+    \alpha = 0.32 + 0.68 \cdot \text{intensity}.
+  \]
+\end{enumerate}
+
+\subsection{Interactive Map Inspection \& Dual-Time Comparison (\code{TripMap.tsx}, \code{Forecast.tsx})}
+
+\begin{itemize}
+  \item \textbf{Canvas Vector Rendering:} Configured with \code{preferCanvas: true} and \code{L.canvas(\{ tolerance: 5 \})} so all 3 route polylines (with white \code{weight + 3} casing lines for contrast) and checkpoint circle markers render smoothly on Canvas with generous hit-testing.
+  \item \textbf{Arrival vs.\ Forecast Comparison Popup:} Clicking any checkpoint (on the map or in the sidebar list) opens a Leaflet popup rendered via \code{createPortal} into \code{popupContent}. The popup displays a 2-column comparison table: \textbf{At arrival} (fixed to the truck's ETA) vs.\ \textbf{+Xh} (live-updated as the user scrubs the 0--48h slider), reinforcing the distinction between trip risk evaluation and exploratory corridor forecasting.
+  \item \textbf{Corridor Peak Readouts:} \code{Forecast.tsx} displays the maximum wind, rain, and snow across all stations for the currently selected hour, plus clickable 6-hour jump ticks (\code{0h, +6h, ..., +48h}).
+  \item \textbf{Mobile-First Responsive Layout:} Below \code{760px}, the CSS grid flips so the map sits above the form (\code{order: -1}) and \code{App.tsx} automatically collapses \emph{Trip details} upon route submission so the user sees the map and route cards immediately.
+\end{itemize}
+
+% ==============================================================================
+% 7. TESTING, CODE QUALITY & SECURITY
+% ==============================================================================
+\section{Testing, Code Quality \& Security Hardening}
+
+\subsection{Automated Test Coverage (44 Tests Total)}
+
+Both backend and frontend suites run completely offline with deterministic mocked HTTP responses, executed automatically on pull requests via \code{.github/workflows/pr-tests.yml}.
+
+\begin{table}[h!]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.24}
+  \begin{tabularx}{\linewidth}{@{}l c Y@{}}
+    \toprule
+    \textbf{Test File} & \textbf{Tests} & \textbf{Verified Behaviors \& Edge Cases} \\
+    \midrule
+    \code{backend/config/tests.py} & 3 & \code{/api/health/} JSON default, write method rejection (405), unsupported format rejection. \\
+    \code{routing/tests/test\_risk.py} & 4 & Exact wind/rain/snow boundaries, strict $>30\text{k}$/$>40\text{k}$ load limits, halfway endpoint/tail mileage attribution, 4-tier priority ranking \& \code{NO\_TRAVEL} veto. \\
+    \code{routing/tests/test\_routes.py} & 6 & Curved geometry \& step-speed ETA interpolation, short/exact single-endpoint guarantee, detour deduplication, resilience when detours fail or return invalid payloads. \\
+    \code{routing/tests/test\_api.py} & 20 & ETA alignment \& shared \code{station\_id}s, sub-hour departures, gzip responses, validation short-circuiting, \code{KNOWN\_PLACES} bypass, geocoder \& Valhalla snapshot fallbacks, Photon $\to$ Nominatim fallback, Open-Meteo $\to$ NOAA NWS fallback, NWS incomplete coverage \& SSRF URL rejection, rate-limit routes-only mode, secret-free error logging. \\
+    \code{frontend/src/App.test.tsx} & 4 & \code{/test} health check success, recovery on retry, non-JSON proxy error preservation, 5s timeout handling. \\
+    \code{frontend/src/Planner.test.tsx} & 7 & Editable default trip \& recommendation, checkpoint drawer reset on load change, edits/swap/interval submission \& 400 validation errors, \code{NO\_TRAVEL} \& $<3$ route warnings, recovery preserving form state, forecast-outage routes-only mode \& retry, 0--48h scrubbing, playback, auto-stop \& restart. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Security \& Production Hardening}
+
+\begin{itemize}
+  \item \textbf{SSRF Validation on External Links:} When NOAA NWS \code{/points/} returns a dynamic \code{forecastGridData} URL, \code{\_nws\_grid\_url()} parses it with \code{urlsplit()} and rejects anything where \code{scheme != "https"} or \code{hostname != "api.weather.gov"}.
+  \item \textbf{Credential \& URL Redaction (\code{describe\_error()}):} Provider failure logs format only exception type, HTTP status code/reason, or \code{URLError} reason---never logging full request URLs or query parameters (protecting \code{OPEN\_METEO\_API\_KEY} if configured).
+  \item \textbf{Production Django Settings (\code{ON\_RENDER}):} Enforces \code{DEBUG = False}, explicit \code{ALLOWED\_HOSTS} set to \code{RENDER\_EXTERNAL\_HOSTNAME}, \code{SECURE\_PROXY\_SSL\_HEADER}, \code{SESSION\_COOKIE\_SECURE = True}, \code{CSRF\_COOKIE\_SECURE = True}, and \code{CORS\_ALLOWED\_ORIGINS} restricted to \code{FRONTEND\_ORIGIN} on \code{\textasciicircum{}/api/}.
+\end{itemize}
+
+% ==============================================================================
+% 8. DESIGN TRADE-OFFS & ARCHITECTURAL Q&A
+% ==============================================================================
+\section{Design Trade-Offs \& Architectural Q\&A}
+
+\subsection{Key Architectural Questions \& Design Rationale}
+
+\begin{description}[style=nextline,leftmargin=0.6em,labelindent=0pt,itemsep=6pt]
+  \item[\color{SpotterNavy} Q1. Why fetch all 49 heatmap hours upfront instead of fetching per slider tick?]
+  Scrubbing or playing a 48-hour forecast needs instant 60\,fps responsiveness. Fetching per slider tick would fire up to 48 HTTP requests per playback, exhaust Open-Meteo rate limits, and introduce jitter. Because Open-Meteo already returns the entire multi-day hourly array in one batched call, pre-evaluating the 49 frames in Django and compressing the JSON with \code{GZipMiddleware} keeps playback 100\% local and instantaneous.
+
+  \item[\color{SpotterNavy} Q2. Why write a custom Canvas 2D heatmap instead of using \code{leaflet.heat} or GeoJSON polygons?]
+  Standard density heatmaps (\code{leaflet.heat}) normalize intensity globally and distort discrete risk categories (\code{LOW} through \code{NO\_TRAVEL}). A custom Canvas 2D layer lets us bind each station directly to Spotter's exact 5-tier color scale, sort overlapping points by risk (painter's order so severe weather is never hidden), modulate alpha by weather intensity, coalesce redraws via \code{requestAnimationFrame}, and fill corridor gaps when zoomed in without fabricating weather readings.
+
+  \item[\color{SpotterNavy} Q3. How do checkpoint ETAs stay accurate along curved roads and varying speed limits?]
+  We avoid naive linear division across the whole trip. \code{sample\_route()} iterates over Valhalla's turn-by-turn maneuver steps, normalizes step totals against route totals to remove rounding drift, uses each step's own duration for speed accuracy, and interpolates positions along step geometry vertices using cumulative Haversine arc lengths (\code{bisect\_left}).
+
+  \item[\color{SpotterNavy} Q4. Why is wind interpolated linearly while rain and snow use \code{ceil(offset)}?]
+  In Open-Meteo, \code{wind\_speed\_10m} is an instantaneous value at the top of each hour, so linear interpolation between \code{int(offset)} and \code{ceil(offset)} gives the best instantaneous estimate at ETA. Conversely, \code{rain}, \code{showers}, and \code{snowfall} are accumulated totals over the \emph{preceding} hour; taking index \code{ceil(offset)} maps an ETA (e.g., 14:20) to the 15:00 bucket representing precipitation falling during the 14:00--15:00 window.
+
+  \item[\color{SpotterNavy} Q5. How did you handle the risk of public API rate limits during a live demo or on Render free tier?]
+  Five layers: (1) deduplicating overlapping stations across all 3 routes and batching up to 50 points per Open-Meteo request; (2) tiered in-memory caching (24h geocoding, 1h routes, 10m weather); (3) Photon $\to$ Nominatim fallback for geocoding; (4) Open-Meteo $\to$ NOAA NWS fallback for U.S.\ routes; and (5) \code{last-good} cache + bundled \code{wilmington-pittsburgh.json.gz} fallback for routing outages, plus \emph{routes-only} graceful degradation (\code{forecast\_available: false}) if all weather APIs fail.
+
+  \item[\color{SpotterNavy} Q6. Why configure Gunicorn with \code{--workers 1 --threads 4} on Render?]
+  Because the deployment uses Django's in-process \code{LocMemCache} (without an external Redis instance to keep free-tier setup zero-cost). Multiple worker processes would fragment the cache into isolated copies, whereas 1 worker with 4 threads shares a single cache across concurrent requests while keeping RAM well within Render's free tier limit.
+\end{description}
+
+\end{document}

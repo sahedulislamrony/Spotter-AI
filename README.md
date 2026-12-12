@@ -45,6 +45,7 @@ Run either test target directly from the repository root with Docker running. Ea
 
 - [Frontend](frontend/README.md) covers React, TypeScript, Vite and the browser build.
 - [Backend](backend/README.md) covers Django REST Framework, migrations and tests.
+- [Technical report](docs/technical_report.pdf) ([LaTeX source](docs/technical_report.tex)) covers the architecture, routing and weather algorithms, risk rules, provider fallbacks, caching and heatmap performance.
 
 The stack is for local development. It uses development servers, Django debug mode and a public development key. Configure production settings and hosting separately. Keep provider credentials on the backend and out of Git.
 
