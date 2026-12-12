@@ -57,4 +57,6 @@ After Render assigns the static site its URL, copy its HTTPS origin. Open **spot
 Subsequent merges into `main` deploy the affected services. The demo does not persist trip history. Its local SQLite file is ephemeral.
 
 
+If Photon location search is blocked or rate-limited on Render, the backend automatically falls back to OpenStreetMap [Nominatim](https://nominatim.openstreetmap.org/). Likewise, if Open-Meteo is unavailable or rate-limited for a U.S. route, the backend falls back to [NOAA NWS](https://www.weather.gov/documentation/services-web-api) gridpoint forecasts without requiring an API key.
+
 If forecasts fail on Render, check the API logs for `Forecast unavailable`. HTTP 429 indicates a provider rate limit. The planner keeps route geometry and ETAs available and marks risk as unassessed. Select **Find routes** to retry. If you have an Open-Meteo customer subscription, set `OPEN_METEO_API_KEY` on the backend to use its customer forecast endpoint.
