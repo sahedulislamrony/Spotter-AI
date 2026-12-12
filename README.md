@@ -47,3 +47,11 @@ Run either test target directly from the repository root with Docker running. Ea
 - [Backend](backend/README.md) covers Django REST Framework, migrations and tests.
 
 The stack is for local development. It uses development servers, Django debug mode and a public development key. Configure production settings and hosting separately. Keep provider credentials on the backend and out of Git.
+
+## Deploy on Render
+
+Merge the deployment changes into `main`. In Render, choose **New → Blueprint**, connect this repository, select `main`, and apply the root `render.yaml`. It creates a free Django web service and a React static site, generates the Django secret, and supplies the API URL to the frontend build.
+
+After Render assigns the static site its URL, copy its HTTPS origin. Open **spotter-route-api → Environment**, set `FRONTEND_ORIGIN` to that origin, and save and deploy. Open the static site's `/test` page and confirm **API connected**, then try **Find routes**. A free API may take a minute to wake up on the first visit. If the health check page times out, select **Run again**.
+
+Subsequent merges into `main` deploy the affected services. The demo does not persist trip history. Its local SQLite file is ephemeral.

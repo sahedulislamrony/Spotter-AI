@@ -1,3 +1,4 @@
+import { apiBase } from './api'
 import { useEffect, useState } from 'react'
 
 type Result = {
@@ -13,7 +14,7 @@ async function checkApi(signal: AbortSignal): Promise<Result> {
   let httpStatus = null
 
   try {
-    const response = await fetch('/api/health/', {
+    const response = await fetch(apiBase + '/api/health/', {
       signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
       cache: 'no-store',
       headers: { Accept: 'application/json' },

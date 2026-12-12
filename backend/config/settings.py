@@ -10,28 +10,37 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import os
 from pathlib import Path
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
-
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = "local-development-only"
-
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
-
+ON_RENDER = os.environ.get("RENDER") == "true"
+DEBUG = not ON_RENDER
+SECRET_KEY = os.environ["SECRET_KEY"] if ON_RENDER else "local-development-only"
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "backend"]
+
+if ON_RENDER:
+    ALLOWED_HOSTS = [os.environ["RENDER_EXTERNAL_HOSTNAME"]]
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    REST_FRAMEWORK = {
+        "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    }
+
+frontend_origin = os.environ.get("FRONTEND_ORIGIN", "").strip().rstrip("/")
+CORS_ALLOWED_ORIGINS = [frontend_origin] if frontend_origin else []
+CORS_URLS_REGEX = r"^/api/"
 
 
 # Application definition
 
 INSTALLED_APPS = [
     "routing",
+    "corsheaders",
     "rest_framework",
     "django.contrib.admin",
     "django.contrib.auth",
@@ -43,6 +52,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
     "django.middleware.gzip.GZipMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
