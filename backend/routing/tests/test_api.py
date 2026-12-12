@@ -246,7 +246,7 @@ class TripAPITests(SimpleTestCase):
             ({"error_code": 171}, "No truck route"),
             ({"code": "TooBig"}, "Choose a closer stop"),
         ]:
-            def refuse_route(request, timeout):
+            def refuse_route(request, timeout, error=error):
                 if request.host == "valhalla1.openstreetmap.de":
                     raise HTTPError(request.full_url, 400, "private", {}, json_body(error))
                 return self.respond(request, timeout)
@@ -274,9 +274,52 @@ class TripAPITests(SimpleTestCase):
                 if status == 504:
                     self.assertIn("Location search timed out", response.json()["detail"])
 
+    def test_weather_timeout_recovers_on_second_attempt(self):
+        attempts = 0
+
+        def timeout_once(request, timeout):
+            nonlocal attempts
+            if request.host == "api.open-meteo.com":
+                attempts += 1
+                if attempts == 1:
+                    raise URLError(TimeoutError())
+            return self.respond(request, timeout)
+
+        self.http.side_effect = timeout_once
+        result = self.post().json()
+        self.assertTrue(result["forecast_available"])
+        self.assertEqual(attempts, 2)
+        self.assertEqual(len(result["heatmap"]["times"]), 49)
+
+    def test_weather_rate_limit_keeps_routes_and_logs_only_diagnostics(self):
+        def rate_limited(request, timeout):
+            if request.host == "api.open-meteo.com":
+                raise HTTPError(request.full_url, 429, "Too many requests", {}, None)
+            return self.respond(request, timeout)
+
+        self.http.side_effect = rate_limited
+        with self.assertLogs("routing.views", level="WARNING") as logs:
+            response = self.post()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.json()["routes"]), 3)
+        self.assertFalse(response.json()["forecast_available"])
+        self.assertIn("HTTP 429", logs.output[0])
+        self.assertNotIn("latitude", logs.output[0])
+
     def test_missing_weather_is_never_scored_as_safe(self):
         self.wind = None
-        self.assertEqual(self.post().status_code, 502)
+        response = self.post()
+        self.assertEqual(response.status_code, 200)
+        result = response.json()
+        self.assertFalse(result["forecast_available"])
+        self.assertIsNone(result["recommended_route_id"])
+        self.assertIsNone(result["heatmap"])
+        for route in result["routes"]:
+            self.assertGreater(route["summary"]["distance_miles"], 0)
+            self.assertIsNone(route["summary"]["max_risk"])
+            for point in route["checkpoints"]:
+                self.assertIsNone(point["risk"])
+                self.assertNotIn("wind_mph", point)
         self.wind = 15
         self.assertEqual(self.post().status_code, 200)
         self.assertEqual(self.http.call_count, 5)

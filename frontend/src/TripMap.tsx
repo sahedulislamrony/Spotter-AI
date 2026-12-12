@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { Crosshair, Layers, Minus, Plus, X } from 'lucide-react'
-import { day, duration, risks, routeColors, time, type Checkpoint, type Point, type Route, type Trip } from './trip'
+import { day, duration, riskDisplay, risks, routeColors, time, type Checkpoint, type Point, type Route, type Trip } from './trip'
 import { weatherLayer } from './weather'
 import Forecast from './Forecast'
 
@@ -47,7 +47,7 @@ function drawRoutes(map: L.Map, trip: Trip, selected: Route, onSelect: Props['on
     for (const cp of route.checkpoints.slice(1, -1)) {
       L.circleMarker(latLng(cp.coordinates), {
         radius: active ? 6 : 4, weight: active ? 2.5 : 1.5, color: '#fff',
-        fillColor: risks[cp.risk].color, fillOpacity: 1, bubblingMouseEvents: false,
+        fillColor: riskDisplay(cp.risk).color, fillOpacity: 1, bubblingMouseEvents: false,
       }).on('click', () => { onSelect(route.id); onInspect(cp) }).addTo(group)
     }
   }
@@ -61,11 +61,11 @@ function drawRoutes(map: L.Map, trip: Trip, selected: Route, onSelect: Props['on
     const pin = document.createElement('div')
     pin.className = 'pin ' + (index ? 'destination' : 'origin')
     pin.textContent = index ? 'B' : 'A'
-    label.style.setProperty('--risk', risks[cp.risk].color)
+    label.style.setProperty('--risk', riskDisplay(cp.risk).color)
     pin.append(label)
     L.marker(latLng(cp.coordinates), {
       icon: L.divIcon({ className: 'endpoint', html: pin, iconSize: [32, 32], iconAnchor: [16, 35] }),
-      title: name + ' · ' + risks[cp.risk].label + ' · ETA ' + day(cp.eta) + ', ' + time(cp.eta),
+      title: name + ' · ' + riskDisplay(cp.risk).label + ' · ETA ' + day(cp.eta) + ', ' + time(cp.eta),
       zIndexOffset: 200,
     }).on('click', () => onInspect(cp)).addTo(group)
   })
@@ -112,8 +112,8 @@ export default function TripMap({ planId, trip, selected, onSelect, point, onIns
   }, [trip, selected, onSelect, onInspect])
 
   useEffect(() => {
-    if (!trip || !showWeather) return
-    overlay.current = weatherLayer(mapRef.current!, trip)
+    if (!trip?.heatmap || !showWeather) return
+    overlay.current = weatherLayer(mapRef.current!, trip, trip.heatmap)
     return () => { overlay.current?.remove(); overlay.current = null }
   }, [trip, showWeather])
 
@@ -135,11 +135,11 @@ export default function TripMap({ planId, trip, selected, onSelect, point, onIns
     return () => { popup.off('remove', dismiss); popup.remove(); marker.remove() }
   }, [point, popupContent, onInspect])
 
-  const forecast = trip && point && trip.heatmap.stations[point.station_id].hourly[hour]
+  const forecast = point?.station_id != null && trip?.heatmap?.stations[point.station_id]?.hourly[hour]
   return (
     <section className="map-area" aria-label="Trip map">
       <div className="map" ref={container} aria-label="Interactive route map" />
-      {trip && <div className="map-key floating">
+      {trip?.heatmap && <div className="map-key floating">
         <button className="weather-toggle" role="switch" aria-checked={showWeather} onClick={() => setShowWeather(!showWeather)}>
           <Layers size={17} /> Weather heatmap <span className="switch" />
         </button>
@@ -154,31 +154,31 @@ export default function TripMap({ planId, trip, selected, onSelect, point, onIns
           <button aria-label="Zoom out" onClick={() => mapRef.current?.zoomOut()}><Minus size={20} /></button>
         </div>
       </div>
-      {point && forecast && trip && createPortal(<aside className="reading" aria-label="Checkpoint weather">
+      {point && trip && createPortal(<aside className="reading" aria-label="Checkpoint weather">
         <button aria-label="Close checkpoint" className="close icon-button" onClick={() => onInspect(null)}><X size={17} /></button>
         <h3><span style={{ background: routeColors[(selected?.id ?? 1) - 1] }}>Route {selected?.id}</span> Mile {point.mile.toFixed(1)}</h3>
         <p>ETA {day(point.eta)}, {time(point.eta)}</p>
-        <table><thead><tr><th>Weather</th><th>At arrival</th><th>+{hour}h</th></tr></thead>
+        {forecast ? <table><thead><tr><th>Weather</th><th>At arrival</th><th>+{hour}h</th></tr></thead>
           <tbody>
-            <tr><th>Risk</th><td><i className="risk-dot" style={{ background: risks[point.risk].color }} />{risks[point.risk].label}</td><td><i className="risk-dot" style={{ background: risks[forecast.risk].color }} />{risks[forecast.risk].label}</td></tr>
+            <tr><th>Risk</th><td><i className="risk-dot" style={{ background: riskDisplay(point.risk).color }} />{riskDisplay(point.risk).label}</td><td><i className="risk-dot" style={{ background: risks[forecast.risk].color }} />{risks[forecast.risk].label}</td></tr>
             <tr><th>Wind (mph)</th><td>{point.wind_mph}</td><td>{forecast.wind_mph}</td></tr>
             <tr><th>Rain (in/h)</th><td>{point.rain_in_hr}</td><td>{forecast.rain_in_hr}</td></tr>
             <tr><th>Snow (in/h)</th><td>{point.snow_in_hr}</td><td>{forecast.snow_in_hr}</td></tr>
           </tbody>
-        </table>
+        </table> : <p>Weather risk unassessed.</p>}
       </aside>, popupContent)}
       {trip && <div className="map-footer">
         {!point && <div className="map-routes floating" role="group" aria-label="Map route summaries">
           {trip.routes.map(({ id, summary }) =>
             <button key={id} aria-pressed={id === selected?.id} onClick={() => onSelect(id)}
-              aria-label={'Show route ' + id + ', ' + duration(summary.duration_seconds) + ', ' + risks[summary.max_risk].label}
-              title={risks[summary.max_risk].label + ' · ETA ' + day(summary.arrival_at) + ', ' + time(summary.arrival_at)}>
+              aria-label={'Show route ' + id + ', ' + duration(summary.duration_seconds) + ', ' + riskDisplay(summary.max_risk).label}
+              title={riskDisplay(summary.max_risk).label + ' · ETA ' + day(summary.arrival_at) + ', ' + time(summary.arrival_at)}>
               <b style={{ background: routeColors[id - 1] }}>{id}</b>
               {duration(summary.duration_seconds)}
               <span>· {Math.round(summary.distance_miles)} mi</span>
             </button>)}
         </div>}
-        {showWeather && <Forecast key={planId} trip={trip} hour={hour} setHour={setHour} />}
+        {showWeather && trip.heatmap && <Forecast key={planId} heatmap={trip.heatmap} hour={hour} setHour={setHour} />}
       </div>}
       {tileError && <span className="tile-error">Some map tiles could not load.</span>}
       <div className="credits"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · <a href="https://open-meteo.com/">Open-Meteo</a></div>

@@ -4,11 +4,12 @@ from hashlib import sha256
 from itertools import batched
 from math import ceil
 
+from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from .providers import checked_response, fetch_json, nonnegative
+from .providers import ProviderTimeout, checked_response, fetch_json, nonnegative
 from .risk import classify
 
 HOUR = timedelta(hours=1)
@@ -36,7 +37,13 @@ def forecasts(points, departure, arrival):
 
     def fetch_batch(batch):
         key = "weather:" + sha256(f"{start}:{end}:{batch}".encode()).hexdigest()
-        return cache.get_or_set(key, lambda: _fetch_hourly(batch, start, end), 600)
+        def load():
+            try:
+                return _fetch_hourly(batch, start, end)
+            except ProviderTimeout:
+                return _fetch_hourly(batch, start, end)
+
+        return cache.get_or_set(key, load, 600)
 
     with ThreadPoolExecutor(max_workers=3) as pool:
         batches = pool.map(fetch_batch, batched(points, 50))
@@ -45,19 +52,21 @@ def forecasts(points, departure, arrival):
 
 def _fetch_hourly(batch, start, end):
     times = list(range(int(start.timestamp()), int(end.timestamp()) + 1, 3600))
-    data = fetch_json(
-        "https://api.open-meteo.com/v1/forecast",
-        {
-            "latitude": ",".join(str(lat) for lon, lat in batch),
-            "longitude": ",".join(str(lon) for lon, lat in batch),
-            "start_hour": start.strftime("%Y-%m-%dT%H:%M"),
-            "end_hour": end.strftime("%Y-%m-%dT%H:%M"),
-            "hourly": "wind_speed_10m,rain,showers,snowfall",
-            "timeformat": "unixtime",
-            "wind_speed_unit": "mph",
-            "precipitation_unit": "inch",
-        },
-    )
+    params = {
+        "latitude": ",".join(str(lat) for lon, lat in batch),
+        "longitude": ",".join(str(lon) for lon, lat in batch),
+        "start_hour": start.strftime("%Y-%m-%dT%H:%M"),
+        "end_hour": end.strftime("%Y-%m-%dT%H:%M"),
+        "hourly": "wind_speed_10m,rain,showers,snowfall",
+        "timeformat": "unixtime",
+        "wind_speed_unit": "mph",
+        "precipitation_unit": "inch",
+    }
+    host = "api.open-meteo.com"
+    if settings.OPEN_METEO_API_KEY:
+        host = "customer-api.open-meteo.com"
+        params["apikey"] = settings.OPEN_METEO_API_KEY
+    data = fetch_json(f"https://{host}/v1/forecast", params, timeout=8)
     with checked_response("Open-Meteo"):
         rows = [data] if isinstance(data, dict) else data
         if len(rows) != len(batch):

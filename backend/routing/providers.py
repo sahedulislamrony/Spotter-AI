@@ -11,7 +11,6 @@ from django.conf import settings
 from django.core.cache import cache
 from rest_framework.exceptions import APIException, ValidationError
 
-
 TRIP_LOCATION_LAYERS = ("house", "street", "locality", "district", "city")
 
 
@@ -45,7 +44,7 @@ def checked_response(provider):
         raise ProviderError() from exc
 
 
-def fetch_json(url, params):
+def fetch_json(url, params, *, timeout=20):
     url = f"{url}?{urlencode(params, safe=',', doseq=True)}"
     request = Request(
         url,
@@ -58,11 +57,12 @@ def fetch_json(url, params):
     service = {
         "photon.komoot.io": "Location search",
         "valhalla1.openstreetmap.de": "Truck routing",
+        "customer-api.open-meteo.com": "Weather forecast",
         "api.open-meteo.com": "Weather forecast",
     }.get(request.host, "Trip planning")
     timeout_message = f"{service} timed out. Please try again."
     try:
-        with urlopen(request, timeout=20) as response:
+        with urlopen(request, timeout=timeout) as response:
             return json.load(response)
     except HTTPError as exc:
         if exc.code in (408, 504):

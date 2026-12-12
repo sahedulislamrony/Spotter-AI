@@ -55,3 +55,6 @@ Merge the deployment changes into `main`. In Render, choose **New → Blueprint*
 After Render assigns the static site its URL, copy its HTTPS origin. Open **spotter-route-api → Environment**, set `FRONTEND_ORIGIN` to that origin, and save and deploy. Open the static site's `/test` page and confirm **API connected**, then try **Find routes**. A free API may take a minute to wake up on the first visit. If the health check page times out, select **Run again**.
 
 Subsequent merges into `main` deploy the affected services. The demo does not persist trip history. Its local SQLite file is ephemeral.
+
+
+If forecasts fail on Render, check the API logs for `Forecast unavailable`. HTTP 429 indicates a provider rate limit. The planner keeps route geometry and ETAs available and marks risk as unassessed. Select **Find routes** to retry. If you have an Open-Meteo customer subscription, set `OPEN_METEO_API_KEY` on the backend to use its customer forecast endpoint.

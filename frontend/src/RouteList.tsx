@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowRight, ChevronRight, Clock3, Flag, ShieldCheck, TriangleAlert } from 'lucide-react'
-import { day, duration, risks, routeColors, time, type Checkpoint, type Route, type Trip } from './trip'
+import { day, duration, riskDisplay, routeColors, time, type Checkpoint, type Route, type Trip } from './trip'
 
 type Props = {
   trip: Trip
@@ -18,12 +18,13 @@ export default function RouteList({ trip, selected, onSelect, onInspect }: Props
       <p className="journey" title={trip.origin.name + ' to ' + trip.destination.name}>
         <span>{trip.origin.name.split(',')[0]}</span><ArrowRight size={14} /><span>{trip.destination.name.split(',')[0]}</span>
       </p>
-      {trip.routes_saved_on && <p className="limited" role="status">Truck routing is unavailable. Showing routes saved on {trip.routes_saved_on} with weather for your selected departure.</p>}
+      {trip.routes_saved_on && <p className="limited" role="status">Truck routing is unavailable. Showing routes saved on {trip.routes_saved_on}.</p>}
       {trip.routes.length < 3 && <p className="limited">The routing service returned fewer than three distinct truck routes.</p>}
-      {recommended === null && <p role="alert" className="notice"><TriangleAlert size={18} />No travel. All routes have unsafe conditions. Try another departure.</p>}
+      {trip.forecast_available === false && <p className="stale" role="status">Weather is unavailable. Route times and distances are available, but weather risk is unassessed. Select Find routes to retry.</p>}
+      {trip.forecast_available !== false && recommended === null && <p role="alert" className="notice"><TriangleAlert size={18} />No travel. All routes have unsafe conditions. Try another departure.</p>}
       {trip.routes.map(route => {
         const { id, summary, checkpoints } = route
-        const risk = risks[summary.max_risk]
+        const risk = riskDisplay(summary.max_risk)
         const active = id === selected.id
         const open = active && details === id
         return (
@@ -40,7 +41,7 @@ export default function RouteList({ trip, selected, onSelect, onInspect }: Props
                 <span className="route-stats">
                   <strong>{duration(summary.duration_seconds)}</strong>
                   <span>{Math.round(summary.distance_miles)} mi</span>
-                  <span className="risk"><i style={{ background: risk.color }} />{risk.label}{summary.max_risk !== 'NO_TRAVEL' && ' risk'}</span>
+                  <span className="risk"><i style={{ background: risk.color }} />{risk.label}{summary.max_risk && summary.max_risk !== 'NO_TRAVEL' && ' risk'}</span>
                 </span>
                 <span className="arrival"><Flag size={13} /> ETA {day(summary.arrival_at)}, {time(summary.arrival_at)}</span>
               </button>
@@ -48,15 +49,15 @@ export default function RouteList({ trip, selected, onSelect, onInspect }: Props
                 aria-expanded={open} aria-label={'Route ' + id + ' checkpoints'}><ChevronRight size={18} /></button>
             </div>
             {open && <div className="details">
-              <p>
+              {summary.miles_by_risk && summary.average_risk != null && <p>
                 {summary.max_risk === 'NO_TRAVEL' && <>{summary.miles_by_risk.NO_TRAVEL.toFixed(1)} no-travel mi · </>}
                 {summary.miles_by_risk.SEVERE.toFixed(1)} severe mi · {summary.miles_by_risk.HIGH.toFixed(1)} high mi · {summary.average_risk.toFixed(2)} avg. risk
-              </p>
+              </p>}
               <h3><Clock3 size={14} /> {checkpoints.length} checkpoints</h3>
               {checkpoints.map((point, index) =>
                 <button key={index} type="button" onClick={() => onInspect(point)}>
                   <span>{point.mile.toFixed(1)} mi</span><span>{day(point.eta)}, {time(point.eta)}</span>
-                  <span className="risk"><i style={{ background: risks[point.risk].color }} />{risks[point.risk].label}</span>
+                  <span className="risk"><i style={{ background: riskDisplay(point.risk).color }} />{riskDisplay(point.risk).label}</span>
                 </button>)}
             </div>}
           </article>
