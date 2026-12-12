@@ -1,3 +1,4 @@
+import { apiBase } from './api'
 export const risks = {
   LOW: { label: 'Low', color: '#0baf80' },
   MODERATE: { label: 'Moderate', color: '#e6b21b' },
@@ -97,7 +98,7 @@ function tripErrorMessage(status: number, data: Record<string, unknown> | null) 
 }
 
 export async function fetchTrip(draft: Draft, signal: AbortSignal): Promise<Trip> {
-  const response = await fetch('/api/routes/', {
+  const response = await fetch(apiBase + '/api/routes/', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     signal: AbortSignal.any([signal, AbortSignal.timeout(90000)]),

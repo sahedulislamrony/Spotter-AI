@@ -1,3 +1,4 @@
+import { apiBase } from './api'
 import { useEffect, useId, useState } from 'react'
 import { CircleDot, MapPin } from 'lucide-react'
 import type { Place } from './trip'
@@ -18,7 +19,7 @@ export default function AddressField({ label, value, onChange }: Props) {
     const controller = new AbortController()
     const timer = window.setTimeout(async () => {
       try {
-        const response = await fetch('/api/locations/?' + new URLSearchParams({ q: query }), { signal: controller.signal })
+        const response = await fetch(apiBase + '/api/locations/?' + new URLSearchParams({ q: query }), { signal: controller.signal })
         if (!response.ok) throw new Error()
         const results: Place[] = await response.json()
         if (controller.signal.aborted) return
