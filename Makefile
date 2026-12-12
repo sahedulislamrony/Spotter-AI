@@ -1,4 +1,4 @@
-.PHONY: dev down logs build check test lint migrate smoke
+.PHONY: dev down logs build check test test-frontend test-backend lint migrate smoke
 dev:
 	docker compose up --build -d --wait
 down:
@@ -13,8 +13,11 @@ lint:
 	docker compose run --rm --no-deps frontend npm run lint
 	docker compose run --rm --no-deps backend ruff check .
 	docker compose run --rm --no-deps backend ruff format --check .
-test:
-	docker compose run --rm --no-deps backend python manage.py test
+test: test-frontend test-backend
+test-frontend:
+	docker compose run --build --rm --no-deps frontend npm test
+test-backend:
+	docker compose run --build --rm --no-deps backend python manage.py test
 migrate:
 	docker compose run --rm --no-deps backend python manage.py migrate
 smoke:

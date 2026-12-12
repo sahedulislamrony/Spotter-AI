@@ -1,17 +1,25 @@
 # Weather-Aware Truck Routing
 
-Development scaffold for the Spotter assignment. The React page checks Django through the Vite proxy. Route generation, weather sampling, risk scoring and map views are still pending.
+Django compares truck routes using forecast conditions at each checkpoint and the truck's load. The [trip planning API](backend/README.md#plan-a-trip) returns GeoJSON routes, ETAs, risk summaries, a recommendation and 49 hourly heatmap frames. The React planner shows the routes and checkpoint conditions on an interactive Leaflet map.
 
 ## Start locally
 
-Install Docker with Compose v2 or newer and Make. From the repository root, run
+Install Make, Docker Engine 25 or newer, and Docker Compose with support for `start_interval`. From the repository root, run
 
 ```sh
 make dev
 make smoke
 ```
 
-Open [the frontend](http://localhost:5173). It should display **API connected**. The [health endpoint](http://localhost:8000/api/health/) also works directly. No external API keys are needed.
+Open [the planner](http://localhost:5173). It requests a live trip from **251 Little Falls Dr, Wilmington, DE 19808** to **Pittsburgh, PA**. Expand **Trip details** on a phone. Edit either location, departure, load or checkpoint spacing and select **Find routes**. No API keys are needed. The map and trip providers require internet access.
+
+Select a route by its line, its numbered map summary or its entry in the list. The planner asks for three distinct routes and flags trips where the provider returns fewer. Open its chevron to see the checkpoints and select one to compare its arrival conditions with the forecast. Play or drag the 0–48 hour timeline to explore the corridor. The selected route and ETA readings stay fixed while the overlay changes.
+
+The [health endpoint](http://localhost:8000/api/health/) checks Django independently of the providers.
+
+Docker checks Django every 2 seconds during the 15-second startup period. After the first success or the end of that period, it checks every 30 seconds. Each check times out after 5 seconds. Three consecutive failures outside the startup grace period mark the backend unhealthy.
+
+Open the [setup test](http://localhost:5173/test) to check React → Vite → Django. Expect **API connected**, HTTP 200 and `{"status":"ok"}`. Select **Run again** for a fresh request.
 
 | Command | Purpose |
 | --- | --- |
@@ -20,12 +28,18 @@ Open [the frontend](http://localhost:5173). It should display **API connected**.
 | `make logs` | Follow both services |
 | `make build` | Build development images and compile the frontend in the Docker build stage |
 | `make lint` | Run Oxlint and Ruff checks |
-| `make test` | Run Django tests |
+| `make test-frontend` | Run React tests with Vitest and jsdom |
+| `make test-backend` | Run Django API tests |
+| `make test` | Run both suites |
 | `make check` | Build, lint and test |
 | `make migrate` | Apply new Django migrations |
 | `make down` | Stop and remove the containers, retaining local SQLite data |
 
 Source edits reload automatically. Rerun `make dev` after dependency changes. Without Make, use `docker compose up --build` and `docker compose down`.
+
+## Independent tests
+
+Run either test target directly from the repository root with Docker running. Each builds only its own image and runs in a disposable container. No need to start the development stack. React tests mock HTTP requests, and Django tests use the in-process test client. Use `make smoke` after `make dev` to check the live connection.
 
 ## Service guides
 

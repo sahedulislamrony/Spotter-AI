@@ -31,6 +31,7 @@ ALLOWED_HOSTS = ["localhost", "127.0.0.1", "backend"]
 # Application definition
 
 INSTALLED_APPS = [
+    "routing",
     "rest_framework",
     "django.contrib.admin",
     "django.contrib.auth",
@@ -42,6 +43,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "django.middleware.gzip.GZipMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -121,3 +123,11 @@ STATIC_URL = "static/"
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Photon currently matches number 100 for this starting address.
+# Verified against the published coordinates for 251 Little Falls Drive.
+KNOWN_PLACES = {
+    # City center returned by Photon for the example trip destination.
+    "pittsburgh, pa": (40.4406968, -80.0025666),
+    "251 little falls dr, wilmington, de 19808": (39.761176, -75.623026),
+}
