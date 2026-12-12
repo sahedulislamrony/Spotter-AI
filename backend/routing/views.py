@@ -1,3 +1,4 @@
+import logging
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
@@ -5,7 +6,7 @@ from rest_framework.decorators import api_view
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from .providers import geocode, suggest_places
+from .providers import ProviderError, ProviderTimeout, geocode, suggest_places
 from .risk import recommend, summarize
 from .routes import Route, truck_routes
 from .serializers import TripSerializer
@@ -15,23 +16,21 @@ from .weather import HEATMAP_HOURS, HOUR, forecasts, reading
 def route_result(route: Route, route_id, departure, load, stations):
     checkpoints = []
     for cp in route.checkpoints:
-        station_id, hourly = stations[cp.position]
         eta = departure + timedelta(seconds=cp.elapsed_seconds)
-        checkpoints.append(
-            {
-                "station_id": station_id,
-                "coordinates": cp.position,
-                "mile": cp.mile,
-                "eta": eta,
-                **reading(hourly, eta, load),
-            }
-        )
+        checkpoint = {"coordinates": cp.position, "mile": cp.mile, "eta": eta, "risk": None}
+        if stations is not None:
+            station_id, hourly = stations[cp.position]
+            checkpoint.update(station_id=station_id, **reading(hourly, eta, load))
+        checkpoints.append(checkpoint)
+
+    risk_summary = summarize(checkpoints) if stations is not None else {"max_risk": None}
     return {
         "id": route_id,
         "geometry": {"type": "LineString", "coordinates": route.geometry},
         "checkpoints": checkpoints,
         "summary": {
-            **summarize(checkpoints),
+            **risk_summary,
+            "distance_miles": route.checkpoints[-1].mile,
             "duration_seconds": route.checkpoints[-1].elapsed_seconds,
             "arrival_at": checkpoints[-1]["eta"],
         },
@@ -86,8 +85,17 @@ def plan_trip(request):
         dict.fromkeys(cp.position for route in routes for cp in route.checkpoints)
     )
     latest = max(route.checkpoints[-1].elapsed_seconds for route in routes)
-    weather = forecasts(points, departure, departure + timedelta(seconds=latest))
-    stations = dict(zip(points, enumerate(weather), strict=True))
+    try:
+        weather = forecasts(points, departure, departure + timedelta(seconds=latest))
+    except (ProviderError, ProviderTimeout) as exc:
+        cause = exc.__cause__
+        logging.getLogger(__name__).warning(
+            "Forecast unavailable: %s (HTTP %s)",
+            type(cause).__name__, getattr(cause, "code", "n/a"),
+        )
+        stations = None
+    else:
+        stations = dict(zip(points, enumerate(weather), strict=True))
     results = [
         route_result(route, route_id, departure, load, stations)
         for route_id, route in enumerate(routes, start=1)
@@ -100,8 +108,9 @@ def plan_trip(request):
             "load_weight_lb": load,
             "interval_miles": interval,
             "routes_saved_on": routes[0].saved_on,
-            "recommended_route_id": recommend(results),
+            "forecast_available": stations is not None,
+            "recommended_route_id": recommend(results) if stations is not None else None,
             "routes": results,
-            "heatmap": heatmap(stations, departure, load),
+            "heatmap": heatmap(stations, departure, load) if stations is not None else None,
         }
     )

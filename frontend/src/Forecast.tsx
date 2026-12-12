@@ -2,13 +2,13 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { CloudRain, CloudSun, Pause, Play, Snowflake, Wind } from 'lucide-react'
 import { day, time, type Trip } from './trip'
 
-type Props = { trip: Trip; hour: number; setHour: (hour: number) => void }
+type Props = { heatmap: NonNullable<Trip['heatmap']>; hour: number; setHour: (hour: number) => void }
 
-export default function Forecast({ trip, hour, setHour }: Props) {
+export default function Forecast({ heatmap, hour, setHour }: Props) {
   const [playing, setPlaying] = useState(false)
-  const times = trip.heatmap.times
+  const times = heatmap.times
   const end = times.length - 1
-  const readings = trip.heatmap.stations.map(station => station.hourly[hour])
+  const readings = heatmap.stations.map(station => station.hourly[hour])
   const peak = (key: 'wind_mph' | 'rain_in_hr' | 'snow_in_hr') => Math.max(...readings.map(r => r[key]))
 
   useEffect(() => {

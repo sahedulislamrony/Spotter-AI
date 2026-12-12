@@ -124,9 +124,27 @@ it.each([
   expect(alert).not.toHaveTextContent(/HTTP|openstreetmap|unexpected provider diagnostic/)
 })
 
+it('shows unassessed routes during a forecast outage and restores rankings on retry', async () => {
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({
+    ...trip, forecast_available: false, heatmap: null, recommended_route_id: null,
+    routes: trip.routes.map(route => ({
+      ...route, summary: { ...route.summary, max_risk: null, miles_by_risk: undefined, average_risk: undefined },
+      checkpoints: route.checkpoints.map(({ coordinates, eta, mile }) => ({ coordinates, eta, mile, risk: null })),
+    })),
+  }))
+  render(<App />)
+  expect(await screen.findByText(/weather risk is unassessed/i)).toBeVisible()
+  expect(screen.queryByText('Recommended')).toBeNull()
+  expect(screen.queryByRole('alert')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Route 1 checkpoints' }))
+  expect(screen.getByText('2 checkpoints')).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'Find routes' }))
+  expect(await screen.findByText('Recommended')).toBeVisible()
+})
+
 function Timeline() {
   const [hour, setHour] = useState(0)
-  return <Forecast trip={trip} hour={hour} setHour={setHour} />
+  return <Forecast heatmap={trip.heatmap!} hour={hour} setHour={setHour} />
 }
 
 it('scrubs and plays through hour 48 locally, stops and can restart', () => {

@@ -17,6 +17,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+OPEN_METEO_API_KEY = os.environ.get("OPEN_METEO_API_KEY", "").strip()
 ON_RENDER = os.environ.get("RENDER") == "true"
 DEBUG = not ON_RENDER
 SECRET_KEY = os.environ["SECRET_KEY"] if ON_RENDER else "local-development-only"

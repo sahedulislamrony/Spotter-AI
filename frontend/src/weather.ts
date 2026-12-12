@@ -22,7 +22,8 @@ function fillGaps(map: L.Map, route: Route, spacingMiles: number, samples: Sampl
         const point = map.latLngToContainerPoint([
           previous.lat + (lat - previous.lat) * t, previous.lng + (lon - previous.lng) * t,
         ])
-        samples.push({ point, station: stops[index].station_id })
+        const station = stops[index].station_id
+        if (station != null) samples.push({ point, station })
       }
       next += spacingMiles
     }
@@ -33,12 +34,12 @@ function fillGaps(map: L.Map, route: Route, spacingMiles: number, samples: Sampl
 
 // The canvas travels with the map pane while panning. Only its screen positions
 // need refreshing after a move, and only its colors change during playback.
-export function weatherLayer(map: L.Map, trip: Trip) {
+export function weatherLayer(map: L.Map, trip: Trip, heatmap: NonNullable<Trip['heatmap']>) {
   const canvas = L.DomUtil.create('canvas', 'weather-canvas leaflet-zoom-hide', map.getPane('weather'))
   const ctx = canvas.getContext('2d')!
   let frame = 0
   let hour = 0
-  const stations = trip.heatmap.stations
+  const stations = heatmap.stations
   const levels = Object.keys(risks)
   let samples: Sample[] = []
   let radius = 0
