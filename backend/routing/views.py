@@ -6,7 +6,13 @@ from rest_framework.decorators import api_view
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from .providers import ProviderError, ProviderTimeout, geocode, suggest_places
+from .providers import (
+    ProviderError,
+    ProviderTimeout,
+    describe_error,
+    geocode,
+    suggest_places,
+)
 from .risk import recommend, summarize
 from .routes import Route, truck_routes
 from .serializers import TripSerializer
@@ -17,13 +23,20 @@ def route_result(route: Route, route_id, departure, load, stations):
     checkpoints = []
     for cp in route.checkpoints:
         eta = departure + timedelta(seconds=cp.elapsed_seconds)
-        checkpoint = {"coordinates": cp.position, "mile": cp.mile, "eta": eta, "risk": None}
+        checkpoint = {
+            "coordinates": cp.position,
+            "mile": cp.mile,
+            "eta": eta,
+            "risk": None,
+        }
         if stations is not None:
             station_id, hourly = stations[cp.position]
             checkpoint.update(station_id=station_id, **reading(hourly, eta, load))
         checkpoints.append(checkpoint)
 
-    risk_summary = summarize(checkpoints) if stations is not None else {"max_risk": None}
+    risk_summary = (
+        summarize(checkpoints) if stations is not None else {"max_risk": None}
+    )
     return {
         "id": route_id,
         "geometry": {"type": "LineString", "coordinates": route.geometry},
@@ -88,10 +101,10 @@ def plan_trip(request):
     try:
         weather = forecasts(points, departure, departure + timedelta(seconds=latest))
     except (ProviderError, ProviderTimeout) as exc:
-        cause = exc.__cause__
+        cause = exc.__cause__ or exc
         logging.getLogger(__name__).warning(
-            "Forecast unavailable: %s (HTTP %s)",
-            type(cause).__name__, getattr(cause, "code", "n/a"),
+            "Forecast unavailable: %s",
+            describe_error(cause),
         )
         stations = None
     else:
@@ -109,8 +122,12 @@ def plan_trip(request):
             "interval_miles": interval,
             "routes_saved_on": routes[0].saved_on,
             "forecast_available": stations is not None,
-            "recommended_route_id": recommend(results) if stations is not None else None,
+            "recommended_route_id": recommend(results)
+            if stations is not None
+            else None,
             "routes": results,
-            "heatmap": heatmap(stations, departure, load) if stations is not None else None,
+            "heatmap": heatmap(stations, departure, load)
+            if stations is not None
+            else None,
         }
     )

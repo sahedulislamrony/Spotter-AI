@@ -239,16 +239,21 @@ class TripAPITests(SimpleTestCase):
         ]
         self.assertEqual(len(lookups), 3)
         for params in lookups:
-            self.assertCountEqual(params["layer"], ["house", "street", "locality", "district", "city"])
+            self.assertCountEqual(
+                params["layer"], ["house", "street", "locality", "district", "city"]
+            )
 
     def test_unreachable_and_overlong_routes_return_actionable_errors(self):
         for error, detail in [
             ({"error_code": 171}, "No truck route"),
             ({"code": "TooBig"}, "Choose a closer stop"),
         ]:
+
             def refuse_route(request, timeout, error=error):
                 if request.host == "valhalla1.openstreetmap.de":
-                    raise HTTPError(request.full_url, 400, "private", {}, json_body(error))
+                    raise HTTPError(
+                        request.full_url, 400, "private", {}, json_body(error)
+                    )
                 return self.respond(request, timeout)
 
             self.http.side_effect = refuse_route
@@ -272,7 +277,9 @@ class TripAPITests(SimpleTestCase):
                 self.assertEqual(response.status_code, status)
                 self.assertNotIn("private", response.json()["detail"])
                 if status == 504:
-                    self.assertIn("Location search timed out", response.json()["detail"])
+                    self.assertIn(
+                        "Location search timed out", response.json()["detail"]
+                    )
 
     def test_weather_timeout_recovers_on_second_attempt(self):
         attempts = 0
@@ -333,3 +340,342 @@ class TripAPITests(SimpleTestCase):
         self.assertEqual(len(result), 51)
         self.assertEqual(len(result[-1]["time"]), 57)
         self.assertEqual(result[3]["wind_speed_10m"][1], 50)
+
+    def test_location_suggestions_fall_back_to_nominatim_when_photon_is_blocked(self):
+        def photon_blocked(request, timeout):
+            if request.host == "photon.komoot.io":
+                raise HTTPError(request.full_url, 403, "Forbidden", {}, None)
+            if request.host == "nominatim.openstreetmap.org":
+                return json_body(
+                    [
+                        {
+                            "name": "Pittsburgh",
+                            "lat": "40.4406968",
+                            "lon": "-80.0025666",
+                            "address": {
+                                "city": "Pittsburgh",
+                                "state": "Pennsylvania",
+                                "postcode": "15219",
+                                "country": "United States",
+                            },
+                        }
+                    ]
+                )
+            return self.respond(request, timeout)
+
+        self.http.side_effect = photon_blocked
+        with self.assertLogs("routing.providers", level="WARNING") as logs:
+            response = self.client.get("/api/locations/", {"q": "Pittsburgh"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json(),
+            [
+                {
+                    "name": "Pittsburgh, Pennsylvania, 15219, United States",
+                    "lat": 40.4406968,
+                    "lon": -80.0025666,
+                }
+            ],
+        )
+        self.assertTrue(any("HTTP 403" in line for line in logs.output))
+        self.assertTrue(all("q=" not in line for line in logs.output))
+
+    def test_geocode_falls_back_to_nominatim_when_photon_is_blocked(self):
+        def photon_rate_limited(request, timeout):
+            if request.host == "photon.komoot.io":
+                raise HTTPError(request.full_url, 429, "Too Many Requests", {}, None)
+            if request.host == "nominatim.openstreetmap.org":
+                q = parse_qs(urlsplit(request.full_url).query)["q"][0]
+                if q == "Unknown":
+                    return json_body([])
+                lat, lon = (
+                    ("41.8781", "-87.6298")
+                    if q == "Chicago, IL"
+                    else ("39.7684", "-86.1581")
+                )
+                return json_body(
+                    [
+                        {
+                            "name": q.split(",")[0],
+                            "lat": lat,
+                            "lon": lon,
+                            "address": {"country": "United States"},
+                        }
+                    ]
+                )
+            return self.respond(request, timeout)
+
+        self.http.side_effect = photon_rate_limited
+        response = self.post(origin="Chicago, IL", destination="Indianapolis, IN")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["origin"]["lat"], 41.8781)
+        self.assertEqual(response.json()["destination"]["lon"], -86.1581)
+
+        missing = self.post(origin="Unknown", destination="Indianapolis, IN")
+        self.assertEqual(missing.status_code, 400)
+        self.assertIn("origin", missing.json())
+
+    def test_us_weather_falls_back_to_nws_when_open_meteo_is_rate_limited(self):
+        from routing.routes import METERS_PER_MILE
+
+        def us_route(mid_lon, mid_lat, seconds):
+            path = [
+                (-75.623026, 39.761176),
+                (mid_lon, mid_lat),
+                (-80.0025666, 40.4406968),
+            ]
+            return {
+                "geometry": {"type": "LineString", "coordinates": path},
+                "distance": 50 * METERS_PER_MILE,
+                "duration": seconds,
+                "legs": [
+                    {
+                        "steps": [
+                            {
+                                "geometry": {
+                                    "type": "LineString",
+                                    "coordinates": path[:2],
+                                },
+                                "distance": 25 * METERS_PER_MILE,
+                                "duration": seconds * 0.5,
+                            },
+                            {
+                                "geometry": {
+                                    "type": "LineString",
+                                    "coordinates": path[1:],
+                                },
+                                "distance": 25 * METERS_PER_MILE,
+                                "duration": seconds * 0.5,
+                            },
+                        ]
+                    }
+                ],
+            }
+
+        start = self.departure.replace(minute=0, second=0, microsecond=0)
+        start_iso = start.isoformat()
+        grid_calls = 0
+
+        def nws_fallback(request, timeout):
+            nonlocal grid_calls
+            if request.host == "valhalla1.openstreetmap.de":
+                return json_body(
+                    {
+                        "routes": [
+                            us_route(-77.5, 40.1, 3600),
+                            us_route(-77.6, 40.2, 5400),
+                            us_route(-77.7, 40.3, 7200),
+                        ]
+                    }
+                )
+            if request.host == "api.open-meteo.com":
+                raise HTTPError(request.full_url, 429, "Too Many Requests", {}, None)
+            if request.host == "api.weather.gov":
+                if request.full_url.startswith("https://api.weather.gov/points/"):
+                    grid = "PHI/35,68" if "39.7612" in request.full_url else "PBZ/77,66"
+                    return json_body(
+                        {
+                            "properties": {
+                                "forecastGridData": f"https://api.weather.gov/gridpoints/{grid}"
+                            }
+                        }
+                    )
+                grid_calls += 1
+                is_dest = request.full_url.endswith("/PBZ/77,66")
+                wind_kmh = 80.4672 if is_dest else 32.18688  # 50 mph vs 20 mph
+                return json_body(
+                    {
+                        "properties": {
+                            "windSpeed": {
+                                "uom": "wmoUnit:km_h-1",
+                                "values": [
+                                    {
+                                        "validTime": f"{start_iso}/P2DT3H",
+                                        "value": wind_kmh,
+                                    }
+                                ],
+                            },
+                            "quantitativePrecipitation": {
+                                "uom": "wmoUnit:mm",
+                                "values": [
+                                    {"validTime": f"{start_iso}/PT6H", "value": 15.24},
+                                    {
+                                        "validTime": f"{(start + timedelta(hours=6)).isoformat()}/P2D",
+                                        "value": 0,
+                                    },
+                                ],
+                            },
+                            "snowfallAmount": {
+                                "uom": "wmoUnit:mm",
+                                "values": [
+                                    {"validTime": f"{start_iso}/P2DT3H", "value": 0}
+                                ],
+                            },
+                        }
+                    }
+                )
+            return self.respond(request, timeout)
+
+        self.http.side_effect = nws_fallback
+        with self.assertLogs("routing.weather", level="WARNING") as logs:
+            response = self.post(
+                origin="251 Little Falls Dr, Wilmington, DE 19808",
+                destination="Pittsburgh, PA",
+            )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(data["forecast_available"])
+        self.assertEqual(len(data["heatmap"]["times"]), 49)
+        self.assertEqual(data["routes"][0]["checkpoints"][0]["wind_mph"], 20.0)
+        self.assertEqual(data["routes"][0]["checkpoints"][-1]["wind_mph"], 50.0)
+        self.assertEqual(data["routes"][0]["checkpoints"][0]["rain_in_hr"], 0.1)
+        self.assertEqual(data["routes"][0]["summary"]["max_risk"], "NO_TRAVEL")
+        self.assertEqual(grid_calls, 2)
+        self.assertTrue(any("HTTP 429" in line for line in logs.output))
+        self.assertTrue(all("latitude" not in line for line in logs.output))
+
+    def test_nws_incomplete_coverage_does_not_score_as_safe(self):
+        from routing.routes import METERS_PER_MILE
+
+        start = self.departure.replace(minute=0, second=0, microsecond=0)
+        start_iso = start.isoformat()
+
+        def partial_nws(request, timeout):
+            if request.host == "valhalla1.openstreetmap.de":
+                path = [(-75.623026, 39.761176), (-80.0025666, 40.4406968)]
+                return json_body(
+                    {
+                        "routes": [
+                            {
+                                "geometry": {"type": "LineString", "coordinates": path},
+                                "distance": 50 * METERS_PER_MILE,
+                                "duration": 3600,
+                                "legs": [
+                                    {
+                                        "steps": [
+                                            {
+                                                "geometry": {
+                                                    "type": "LineString",
+                                                    "coordinates": path,
+                                                },
+                                                "distance": 50 * METERS_PER_MILE,
+                                                "duration": 3600,
+                                            }
+                                        ]
+                                    }
+                                ],
+                            }
+                        ]
+                    }
+                )
+            if request.host == "api.open-meteo.com":
+                raise HTTPError(request.full_url, 429, "Too Many Requests", {}, None)
+            if request.full_url.startswith("https://api.weather.gov/points/"):
+                return json_body(
+                    {
+                        "properties": {
+                            "forecastGridData": "https://api.weather.gov/gridpoints/PHI/35,68"
+                        }
+                    }
+                )
+            return json_body(
+                {
+                    "properties": {
+                        "windSpeed": {
+                            "uom": "wmoUnit:km_h-1",
+                            "values": [
+                                {"validTime": f"{start_iso}/P2DT3H", "value": 10}
+                            ],
+                        },
+                        "quantitativePrecipitation": {
+                            "uom": "wmoUnit:mm",
+                            "values": [{"validTime": f"{start_iso}/PT24H", "value": 0}],
+                        },
+                        "snowfallAmount": {
+                            "uom": "wmoUnit:mm",
+                            "values": [
+                                {"validTime": f"{start_iso}/P2DT3H", "value": 0}
+                            ],
+                        },
+                    }
+                }
+            )
+
+        self.http.side_effect = partial_nws
+        response = self.post(
+            origin="251 Little Falls Dr, Wilmington, DE 19808",
+            destination="Pittsburgh, PA",
+            interval_miles=50,
+        )
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertFalse(data["forecast_available"])
+        self.assertIsNone(data["recommended_route_id"])
+        self.assertIsNone(data["heatmap"])
+
+    def test_nws_rejects_untrusted_grid_url(self):
+        from routing.routes import METERS_PER_MILE
+
+        def untrusted_grid(request, timeout):
+            if request.host == "evil.example":
+                self.fail("Untrusted NWS grid URL should be rejected")
+            if request.host == "valhalla1.openstreetmap.de":
+                path = [(-75.623026, 39.761176), (-80.0025666, 40.4406968)]
+                return json_body(
+                    {
+                        "routes": [
+                            {
+                                "geometry": {"type": "LineString", "coordinates": path},
+                                "distance": 50 * METERS_PER_MILE,
+                                "duration": 3600,
+                                "legs": [
+                                    {
+                                        "steps": [
+                                            {
+                                                "geometry": {
+                                                    "type": "LineString",
+                                                    "coordinates": path,
+                                                },
+                                                "distance": 50 * METERS_PER_MILE,
+                                                "duration": 3600,
+                                            }
+                                        ]
+                                    }
+                                ],
+                            }
+                        ]
+                    }
+                )
+            if request.host == "api.open-meteo.com":
+                raise HTTPError(request.full_url, 429, "Too Many Requests", {}, None)
+            return json_body(
+                {
+                    "properties": {
+                        "forecastGridData": "https://evil.example/gridpoints/PHI/35,68"
+                    }
+                }
+            )
+
+        self.http.side_effect = untrusted_grid
+        response = self.post(
+            origin="251 Little Falls Dr, Wilmington, DE 19808",
+            destination="Pittsburgh, PA",
+            interval_miles=50,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["forecast_available"])
+
+    def test_weather_url_error_logs_underlying_reason_without_query_params(self):
+        def tls_timeout(request, timeout):
+            if request.host == "api.open-meteo.com":
+                raise URLError(TimeoutError("The handshake operation timed out"))
+            return self.respond(request, timeout)
+
+        self.http.side_effect = tls_timeout
+        with self.assertLogs("routing.views", level="WARNING") as logs:
+            response = self.post()
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()["forecast_available"])
+        self.assertIn("TimeoutError", logs.output[0])
+        self.assertIn("The handshake operation timed out", logs.output[0])
+        self.assertNotIn("latitude", logs.output[0])
